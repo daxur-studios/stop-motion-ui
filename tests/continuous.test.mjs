@@ -55,7 +55,7 @@ test('continuous CLI retains real footage, retimes waits, pads speech, rerenders
     import {appendFile} from 'node:fs/promises';
     export default defineVideo({viewport:{width:640,height:480},captureFps:12,
     audioProvider:{id:'continuous-tone',version:'1',async synthesize(){await appendFile(${JSON.stringify(calls)},'x');return ${JSON.stringify(tone)};}},
-    segments:[{id:'intro',caption:'An animated page',narration:'Fixture tone'}, {id:'press',caption:'Click'}, {id:'wait',caption:'Wait',speed:4}, {id:'done',caption:'Finished'}],
+    segments:[{id:'intro',caption:'An animated page',narration:'Fixture tone'}, {id:'press',caption:'Click'}, {id:'wait',caption:'Wait',fitSeconds:0.6}, {id:'done',caption:'Finished'}],
     async ready(page){await page.goto(${JSON.stringify(url)});await page.getByRole('button').waitFor();},
     async run({page,video}){
       await video.segment('intro',async()=>{});
@@ -78,7 +78,8 @@ test('continuous CLI retains real footage, retimes waits, pads speech, rerenders
     const mapping = JSON.parse(await readFile(r.mapping));
     const wait = mapping.segments.find(s => s.id === 'wait');
     assert.ok(wait.end - wait.start > 1.5, 'actual readiness wait retained');
-    assert.ok(Math.abs(wait.outputDuration - (wait.end - wait.start) / 4) <= 1 / 12);
+    assert.ok(wait.speed > 1 && wait.speed <= 20, 'fitSeconds chooses a speed');
+    assert.ok(Math.abs(wait.outputDuration - 0.6) <= 1 / 12, 'segment fitted into the requested seconds');
     assert.ok(recording.pointerTrack.length >= 10);
     assert.ok(mapping.pointerTrack.filter(p => p.outputTime !== null).length >= 10);
     assert.ok(Math.abs(mapping.outputDuration - r.durationSeconds) < 0.1);

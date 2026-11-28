@@ -16,3 +16,4 @@ tags: [engineering-records, index]
 | [Coherent cursor motion and compact delivery](/docs/engineering-records/004_coherent-cursor-compact-delivery.md) | [PLAN-004](/docs/plans/004_coherent-cursor-compact-delivery.md) |
 | [Reusable continuous video recipes](/docs/engineering-records/005_reusable-continuous-video.md) | [PLAN-005](/docs/plans/005_reusable-continuous-video.md) |
 | [Curated video templates and daily development stories](/docs/engineering-records/006_curated-video-templates.md) | [PLAN-006](/docs/plans/006_curated-video-templates.md) |
+| [Multi-speaker presenter stage](/docs/engineering-records/007_multi-speaker-presenter-stage.md) | [PLAN-007](/docs/plans/007_multi-speaker-presenter-stage.md) |

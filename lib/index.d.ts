@@ -52,6 +52,8 @@ export interface VideoSegment {
   caption?: string;
   /** Footage speed, 1–20; does not change simulation speed. Default 1. */
   speed?: number;
+  /** Fit this segment's footage into this many output seconds: speed is chosen after capture (1–20x, never slower than real time). Exclusive with `speed`; shows a FAST FORWARD badge. */
+  fitSeconds?: number;
   narration?: string;
   /** Supplied speech path relative to the recipe, taking priority over synthesis. */
   audio?: string;
