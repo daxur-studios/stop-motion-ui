@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" width="240" height="240">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="35%" r="70%">
+      <stop offset="0%" stop-color="#432818"/>
+      <stop offset="100%" stop-color="#14111a"/>
+    </radialGradient>
+    <linearGradient id="shirt" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f97316"/>
+      <stop offset="100%" stop-color="#c2410c"/>
+    </linearGradient>
+    <linearGradient id="skin" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#f5ccb0"/>
+      <stop offset="100%" stop-color="#dea683"/>
+    </linearGradient>
+    <linearGradient id="hair" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#5c2810"/>
+      <stop offset="100%" stop-color="#2c1106"/>
+    </linearGradient>
+  </defs>
+  <rect width="240" height="240" fill="url(#bg)"/>
+  <circle cx="120" cy="116" r="98" fill="#fde68a" opacity="0.1"/>
+  <!-- Back shoulder-length hair -->
+  <path d="M56 108 C54 56, 84 34, 120 34 C156 34, 186 56, 184 108 C184 148, 178 186, 166 206 L74 206 C62 186, 56 148, 56 108 Z" fill="url(#hair)"/>
+  <!-- Shoulders & shirt -->
+  <path d="M38 240 C44 188, 76 170, 120 170 C164 170, 196 188, 202 240 Z" fill="url(#shirt)"/>
+  <!-- Neck -->
+  <path d="M103 166 L120 184 L137 166 L134 148 L106 148 Z" fill="#d39975"/>
+  <!-- Face -->
+  <rect x="80" y="64" width="80" height="92" rx="40" fill="url(#skin)"/>
+  <!-- Front hair swoop framing face -->
+  <path d="M68 112 C68 58, 92 40, 122 40 C152 40, 174 58, 172 114 C168 88, 158 72, 140 68 C122 64, 102 68, 86 84 C78 92, 74 102, 68 112 Z" fill="url(#hair)"/>
+  <!-- Eyebrows -->
+  <path d="M94 96 Q102 91 110 95" fill="none" stroke="#451a03" stroke-width="2.8" stroke-linecap="round"/>
+  <path d="M130 95 Q138 91 146 96" fill="none" stroke="#451a03" stroke-width="2.8" stroke-linecap="round"/>
+  <!-- Eyes -->
+  <circle cx="102" cy="109" r="4.6" fill="#1e293b"/>
+  <circle cx="138" cy="109" r="4.6" fill="#1e293b"/>
+  <circle cx="103.5" cy="107.4" r="1.5" fill="#ffffff"/>
+  <circle cx="139.5" cy="107.4" r="1.5" fill="#ffffff"/>
+  <!-- Subtle blush -->
+  <ellipse cx="92" cy="122" rx="8" ry="4" fill="#f43f5e" opacity="0.16"/>
+  <ellipse cx="148" cy="122" rx="8" ry="4" fill="#f43f5e" opacity="0.16"/>
+  <!-- Nose -->
+  <path d="M120 112 L121.5 123 L117 125" fill="none" stroke="#bc8160" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Smile -->
+  <path d="M107 135 Q120 144 133 135" fill="none" stroke="#9a3412" stroke-width="3.2" stroke-linecap="round"/>
+</svg>

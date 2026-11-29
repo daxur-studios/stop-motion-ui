@@ -46,6 +46,49 @@ export interface DemoDefinition {
 }
 export function defineDemo(definition: DemoDefinition | DemoDefinition['run']): DemoDefinition;
 
+export type PresenterSize = 'hidden' | 'pill' | 'avatar' | 'card';
+
+export interface SpeakerVisual {
+  /** Static image path (relative to recipe) or URL. */
+  image?: string;
+  /** Pre-rendered video clip path (relative to recipe) or URL. */
+  video?: string;
+}
+
+export interface SpeakerDefinition {
+  /** Display name shown in presenter badge and multi-speaker captions. */
+  name: string;
+  /** Optional role or subtitle (e.g. "Host", "Reviewer"). */
+  role?: string;
+  /** Optional accent color (CSS color string). */
+  accent?: string;
+  /** Preferred corner slot for this speaker. */
+  slot?: 'top-right' | 'bottom-right' | 'top-left' | 'bottom-left';
+  /** Default presenter size when speaking if not overridden on a turn. */
+  defaultSize?: PresenterSize;
+  /** Presenter visual asset configuration. */
+  visual?: SpeakerVisual;
+  /** Optional speaker-specific audioProvider (overrides recipe audioProvider). */
+  audioProvider?: AudioProvider;
+  /** Optional per-speaker options merged into audioProvider.options (e.g. `{ voice: 'Kore' }`). */
+  audioOptions?: Record<string, unknown>;
+}
+
+export interface DialogueTurn {
+  /** Speaker ID from `definition.speakers`. */
+  speaker?: string;
+  /** Spoken text for TTS synthesis and captions. */
+  text?: string;
+  /** Supplied speech path relative to the recipe, taking priority over synthesis. */
+  audio?: string;
+  /** Optional caption override (defaults to `text`, prefixed with speaker name when >1 speaker). */
+  caption?: string;
+  /** Presenter size for this speaker during this turn. */
+  size?: PresenterSize;
+  /** Optional pause in ms after this turn before the next turn. */
+  pauseAfterMs?: number;
+}
+
 /** A contiguous piece of source footage. Speech and pointer input require 1x. */
 export interface VideoSegment {
   id: string;
@@ -57,6 +100,14 @@ export interface VideoSegment {
   narration?: string;
   /** Supplied speech path relative to the recipe, taking priority over synthesis. */
   audio?: string;
+  /** Optional speaker ID for single-narration shorthand when `speakers` is defined. */
+  speaker?: string;
+  /** Optional presenter size for single-narration shorthand. */
+  presenterSize?: PresenterSize;
+  /** Clear any presenters carried over from the previous segment before starting dialogue. */
+  clearStage?: boolean;
+  /** Sequential multi-turn dialogue for this segment. Exclusive with `narration` and `audio`. */
+  dialogue?: DialogueTurn[];
 }
 export interface Video {
   /** Run every declared segment once, in order. Always await this call. */
@@ -72,10 +123,14 @@ export interface Video {
 export interface VideoContext { page: Page; video: Video; signal: AbortSignal }
 export interface VideoDefinition extends Omit<DemoDefinition, 'run' | 'seed'> {
   run(context: VideoContext): Promise<void>;
-  /** Navigate and prepare the app before capture; navigation during capture is unsupported. */
+  /** Navigate and prepare the app before capture. Full navigations during capture also retain the overlay. */
   ready: (page: Page) => Promise<unknown>;
   /** Predeclared in playback order so speech resolves before recording begins. */
   segments: VideoSegment[];
+  /** Optional named cast of speakers for single- or multi-speaker demos. */
+  speakers?: Record<string, SpeakerDefinition>;
+  /** Default pause in ms between consecutive dialogue turns. Default 350. */
+  turnPauseMs?: number;
   /** Maximum source sample rate, 1–30. Default 15; capture may deliver fewer frames. */
   captureFps?: number;
   pointer?: { x: number; y: number };
