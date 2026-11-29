@@ -47,7 +47,7 @@ Version 0.3.0 adds `defineVideo` for continuous animation/game footage, alongsid
 `defineDemo` for screenshot reconstruction. Both use the same CLI. Continuous
 recipes name segments, await paced input and mark long waits with `speed: 3` or
 `5`; captions, speed badges and normal-rate narration are included in the MP4.
-See [continuous recipes](docs/agent-cli.md#continuous-games-and-animation).
+`defineVideo` also optionally supports multi-speaker Q&A dialogue, resizable presenter cards, avatar-free audio-reactive voice visualizers (`orb`, `bars`, `wave`), and cursor-anchored dwell popups — see [continuous recipes](docs/agent-cli.md#continuous-games-and-animation) and [presenters and multi-speaker dialogue](docs/agent-cli.md#presenters-and-multi-speaker-dialogue).
 
 The commands below describe maintaining this source checkout.
 

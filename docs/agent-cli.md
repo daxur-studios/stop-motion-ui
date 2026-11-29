@@ -63,9 +63,64 @@ Declare every segment up front and await it once, in order. `ready(page)` naviga
 
 `video.click(locator)` waits for a visible main-frame control, scrolls it into view, glides for 0.5–1.1 seconds, checks its current bounds/hit target and presses at arrival. `video.moveTo(x, y)` and `video.clickAt(x, y)` use viewport pixels, useful for page-provided projected scene targets. Await all helpers. A click on a covered, disabled, offscreen-center or repeatedly moving control fails. Iframe controls and drag/keyboard gesture helpers are not supported yet. Keep interactions at 1x; accelerated segments reject these pointer helpers. Use normal Playwright readiness conditions for real app state and `video.hold(ms)` only for authored presentation pauses. Raw `page.mouse`/`locator.click` bypass pacing and can reintroduce teleports.
 
-`speed` ranges from 1 to 20 and changes **footage time**, never simulation speed. **Fit a part into X seconds:** give a segment `fitSeconds: 8` instead of `speed`. After capture the recorder sets that segment's speed to real duration ÷ 8, clamped to 1–20× (never slows real time; if more than 20× would be needed it stays at 20× and logs it, `recording.json` has `fitMet`). Use it for long, variable parts such as a 40 km descent so the video length is predictable; the badge reads `FAST FORWARD`. Same rules as `speed`: no narration, no pointer helpers. Captions and a visible `3× SPEED`/`5× SPEED` badge are baked into captured frames. The pointer stays where the last helper left it during accelerated waits. Prefer semantic app actions, stable DOM locators, and page-exposed scene bounds/readiness; the recorder does not inspect Three.js internals. Route changes during capture are unsupported: prepare/navigate in `ready` and record one page per recipe.
+`speed` ranges from 1 to 20 and changes **footage time**, never simulation speed. **Fit a part into X seconds:** give a segment `fitSeconds: 8` instead of `speed`. After capture the recorder sets that segment's speed to real duration ÷ 8, clamped to 1–20× (never slows real time; if more than 20× would be needed it stays at 20× and logs it, `recording.json` has `fitMet`). Use it for long, variable parts such as a 40 km descent so the video length is predictable; the badge reads `FAST FORWARD`. Same rules as `speed`: no narration, no pointer helpers. Captions and a visible `3× SPEED`/`5× SPEED` badge are baked into captured frames. The pointer stays where the last helper left it during accelerated waits. Prefer semantic app actions, stable DOM locators, and page-exposed scene bounds/readiness; the recorder does not inspect Three.js internals. When navigation occurs during capture, the overlay automatically re-attaches across page loads while preserving pointer position, stage presenters, captions, and speed state.
 
-Optional settings: `viewport` (default 1280×800), `pointer: { x, y }` (default 80,80), `captureFps` (1–30, default 15), and `browser: { channel: 'chrome', args: [...] }` for an installed Chrome/game GPU setup. Browsers always run headless. CDP page screencasting is Chromium-only and samples up to `captureFps`; a busy renderer can deliver fewer frames. Output `--fps` controls the encoded cadence, not the captured motion detail. This records the browser viewport, not native dialogs, desktop UI or game/system audio. Only narration is mixed. Diagnostic capture is not performance evidence.
+Optional settings: `viewport` (default 1280×800), `pointer: { x, y }` (default 80,80), `captureFps` (1–30, default 24), `turnPauseMs` (default 350), `cursorDwellMs` (default 400), and `browser: { channel: 'chrome', args: [...] }` for an installed Chrome/game GPU setup. Browsers always run headless. CDP page screencasting is Chromium-only and samples up to `captureFps`; a busy renderer can deliver fewer frames. Output `--fps` controls the encoded cadence, not the captured motion detail. This records the browser viewport, not native dialogs, desktop UI or game/system audio. Only narration is mixed. Diagnostic capture is not performance evidence.
+
+### Presenters and multi-speaker dialogue
+
+`defineVideo` optionally supports a **presenter stage** and sequential multi-speaker `dialogue` turns for narrated walkthroughs, explanations, and Q&A exchanges. Short silent demos can omit `speakers` to stay uncluttered.
+
+```js
+import { defineVideo, daxurSpeech } from '@daxur-studios/stop-motion-ui';
+
+export default defineVideo({
+  baseURL: 'http://localhost:4200',
+  audioProvider: daxurSpeech({ voice: 'Fola' }),
+  speakers: {
+    host: {
+      name: 'Fola',
+      role: 'Host',
+      accent: '#38bdf8',
+      defaultSize: 'pill',
+      anchor: 'cursor', // 'corner' (default) or 'cursor' (dwell popup below pointer)
+      visual: { visualizer: 'orb' },
+      audioOptions: { voice: 'Fola' },
+    },
+    reviewer: {
+      name: 'Alex',
+      role: 'Reviewer',
+      accent: '#fb923c',
+      defaultSize: 'card',
+      visual: { visualizer: 'wave' }, // or image / video / custom renderer
+      audioOptions: { voice: 'Alex' },
+    },
+  },
+  segments: [
+    { id: 'click', speaker: 'host', caption: 'Opening settings', narration: 'Look at the new preset.' },
+    {
+      id: 'qa',
+      clearStage: true,
+      dialogue: [
+        { speaker: 'reviewer', anchor: 'corner', size: 'card', text: 'Why switch to voice visualizers?' },
+        { speaker: 'host', anchor: 'corner', size: 'card', text: 'They pulse with real speech cadence without needing portraits.' },
+      ],
+    },
+    { id: 'outro', clearStage: true, caption: 'Presenters dismissed.' },
+  ],
+  async ready(page) { await page.goto('/settings'); },
+  async run({ page, video }) {
+    await video.segment('click', () => video.click(page.getByRole('button', { name: 'Open' })));
+    await video.segment('qa', () => video.hold(250));
+    await video.segment('outro', () => video.hold(900));
+  },
+});
+```
+
+- **Sizes:** `hidden`, `pill` (compact corner badge), `avatar` (medium square badge), or `card` (expanded explanation panel). Active speakers highlight in their `accent` color while prior corner speakers stack above in a dimmed listening state; omitting `speaker` or setting `clearStage: true` with no active speaker smoothly dismisses cards (`outro` above).
+- **Visuals (`visual`):** leave unset for a gender-neutral initials monogram + accent ring; pass `{ visualizer: 'orb' | 'bars' | 'wave' }` for avatar-free visuals driven by pre-computed ~30 Hz speech loudness/band envelopes; pass `{ image }` (`.png`/`.jpg`/`.webp`/`.svg` URL or local file ≤ 5 MiB); pass `{ video }` (`.mp4`/`.webm` URL or local file ≤ 10 MiB synced to active turns); or pass `{ renderer(ctx) { ... return { update(next), unmount() }; } }` for custom DOM/SVG/Canvas/Three.js graphics.
+- **Anchors (`anchor` / `presenterAnchor`):** `'corner'` (default stacked stage) or `'cursor'` (viewport-clamped popup below the pointer that waits `cursorDwellMs` after movement stops and vanishes as soon as the next pointer action begins).
+- **Examples & editor handoff:** see [the portrait Q&A example](../examples/multi-speaker-qa.video.mjs) and [the voice-visualizer + cursor example](../examples/voice-visualizer-qa.video.mjs). Rendered runs export `speakers` and exact per-turn `outputStart` / `outputDuration` timestamps in `timeline.json` for downstream editors such as `brunos-video-editor`.
 
 Continuous capture records timestamped JPEGs, source wall time, segment timing, narration refs and the pointer track. Artifacts stage outside the watched app until its browser closes. Source JPEGs are encoded directly into the final HEVC/H.264 MP4, avoiding an intermediate lossy video. For later rerendering without the app or TTS, use `capture` or `run --keep-source`; `result.json` reports `sourceRetained`. Otherwise successful continuous runs remove the JPEGs, and the remaining `recording.json` is metadata, not a rerenderable recording. Final `timeline.json` maps source segments and pointer samples onto output time, including frame-rate rounding; `result.json` reports `captureMode: "continuous-browser-page"`. Contact sheets show source-frame samples; review the edited video for transition timing and speech. Source capture is capped at 18,000 frames / 512 MiB, edited output at 120 seconds / 3600 frames. These are per-run limits; retained runs and failed captures can still accumulate.
 

@@ -96,6 +96,36 @@ Plan: [PLAN-007](/docs/plans/007_multi-speaker-presenter-stage.md).
   3. Cursor-anchored dwell positioning (`anchor: 'cursor'`, viewport-clamped below cursor, configurable dwell threshold, auto-hide on next pointer move/click).
   4. Pluggable custom DOM/SVG/Canvas/Three.js renderer adapter receiving `{ level, bands, state, size, progress }` and local pre-rendered MP4/WebM video clip adapter.
 
+### 2026-11-29 — Completed Phase 3 (`custom-renderers-and-video`)
+
+- **Files added / updated:**
+  - `lib/audio-envelope.mjs`: Decodes prepared turn/segment speech to mono 8 kHz s16le PCM via FFmpeg and computes 30 Hz RMS loudness + 5 Goertzel speech bands (`180, 420, 900, 1800, 3200` Hz) quantized `0..100` against 95th-percentile normalization with `0.02` noise floor.
+  - `lib/index.d.ts`: Added `PresenterVisualizer`, `PresenterAnchor`, `PresenterRendererContext`, `PresenterRendererHandle`, `SpeakerVisual.visualizer`, `SpeakerVisual.renderer`, `SpeakerDefinition.anchor`, `DialogueTurn.anchor`, `VideoSegment.presenterAnchor` / `cursorDwellMs`, and `VideoDefinition.presenterAnchor` / `cursorDwellMs`.
+  - `lib/video.mjs`: Unified local media resolution via `resolveSpeakerMedia`, added `serializeRenderer` (supporting shorthand object methods + early syntax checks), extracted turn envelopes into memory (kept out of `recording.json`), added `anchor`/`cursorDwellMs` state routing, and wrapped `video.click`, `video.clickAt`, and `video.moveTo` with `overlay.setPointerMoving(true/false)`.
+  - `lib/video-overlay.mjs`: Added `host.__smEngine` rAF audio-reactive loop driving built-in `orb`, `bars`, and SVG `wave` visualizers, `.wave` metadata spectrum bars, `<video class="avatar-video">` play/pause sync, custom `renderer` `mount`/`update`/`unmount` lifecycle, and `#cursor-stage` viewport-clamped dwell popup with smooth reveal/hide transitions.
+  - `examples/voice-visualizer-qa.video.mjs`: Runnable example demonstrating cursor-anchored `orb` dwell popups and corner stacked `wave` + `bars` cards (with `SPEECH_ENGINE=kokoro` or offline dual-tone fallback).
+  - `tests/phase3-visualizers-and-cursor.test.mjs`: Covers `extractAudioEnvelope`, built-in `orb`/`bars`/`wave` visualizers, `anchor: 'cursor'` dwell appear/hide timing, custom renderer `mount`/`update`/`unmount` + local MP4 `<video>` playback, and schema validation errors.
+- **Verification:**
+  - Ran `daxur queue run --label "stop-motion-ui phase3 tests" '--' npm test` — all 12/12 tests passed (`fail 0`, 36.5s).
+  - Rendered `examples/voice-visualizer-qa.video.mjs` with `$env:SPEECH_ENGINE='kokoro'` via `daxur queue run` to `artifacts/videos/voice-visualizer-qa/run-mXjbnM/demo.mp4` (24.13s, 674 captured source frames, 724 output frames at 30 fps, 1280×720 H.264 + AAC mono, 682 KB, 4 Kokoro clips).
+  - Inspected `artifacts/videos/voice-visualizer-qa/run-mXjbnM/contact-sheet.jpg` and full-res extracted frames at `t = 3.5s` (cursor-anchored `orb` below `Cache Hit Rate`), `t = 15.0s` (active `wave` corner card), and `t = 20.5s` (dimmed `wave` stacked above active `bars` card); deleted temporary `_tmp_*.png` files afterward.
+
+### 2026-11-29 — Phase 4 (`demo-parity-and-editor-handoff`) & wrap-up completed
+
+- **Scope decision (`Q1` resolved):** Per owner feedback prioritizing smooth `defineVideo` MP4 workflows over `replay-app` / `defineDemo` screenshot playback, `defineDemo` presenter parity was deferred. Phase 4 verified the `timeline.json` editor handoff contract, added large corner-card dismissal (`clear-stage-outro`) to the demo, updated the skill/CLI guide/README, and verified packaging.
+- **Post-paint exit animation fix (`lib/video-overlay.mjs`):**
+  - Initial inspection of `run-tgJVnI/demo.mp4` (`clear-stage-outro`) showed that adding `.leaving` synchronously caused Chromium's post-idle compositor paint stall to eat the front-loaded fade-out so both large corner cards disappeared abruptly between `24.35s` and `24.40s`.
+  - Fixed by marking exiting presenters with `data-leaving-pending="1"`, deferring `.leaving` + timer scheduling (`560 ms` corner / `300 ms` cursor) until after `2× requestAnimationFrame`, and tuning `.presenter.leaving` to `transform .48s cubic-bezier(0.4,0,0.2,1), opacity .44s cubic-bezier(0.4,0,0.2,1)`.
+- **Demo, tests & docs:**
+  - `examples/voice-visualizer-qa.video.mjs`: Added `clear-stage-outro` (`clearStage: true` + `video.hold(1400)`) so both Alex (`wave`) and Sam (`bars`) large corner cards visibly pop in and smoothly fade/slide out.
+  - `tests/phase3-visualizers-and-cursor.test.mjs`: Added Phase 4 contract test verifying `timeline.json` (`speakers`, sanitized `visual`, sequential `dialogue` `outputStart`/`outputDuration`, `fps`, `outputDuration`) and full corner-card dismissal (`stage.hidden === true`, 0 remaining `.presenter` elements).
+  - Updated `skills/adopt-stop-motion-capture/SKILL.md`, `docs/agent-cli.md` (added `### Presenters and multi-speaker dialogue`, corrected `captureFps` default `24` and navigation-resilient overlay note), and `README.md`.
+- **Verification:**
+  - Re-rendered `examples/voice-visualizer-qa.video.mjs` with `$env:SPEECH_ENGINE='kokoro'` via `daxur queue run` to `artifacts/videos/voice-visualizer-qa/run-lrxhyL/demo.mp4` (25.57s, 685 captured source frames, 767 output frames at 30 fps, 1280×720 H.264 + AAC mono, 734,498 bytes, 4 Kokoro clips).
+  - Extracted temporary frames at `24.25s`, `24.40s` (`clear-stage-outro` `outputStart + 0.30s`), `24.60s`, and `25.00s`; visually confirmed both large corner cards visibly fade and slide downward at `24.40s` while the caption glides to center before clearing cleanly by `24.60s`. Deleted temporary PNGs.
+  - Ran `daxur queue run --label "stop-motion-ui phase4 tests" '--' npm test` — all 13/13 tests passed (`fail 0`, 46.97s).
+  - Ran `daxur queue run --label "stop-motion-ui build-package" '--' npm run build:package` (`14.395s`, exit 0) and `npm pack --dry-run --ignore-scripts` (36 files including updated `SKILL.md`, `docs/agent-cli.md`, `README.md`, `lib/audio-envelope.mjs`, `examples/multi-speaker-qa.video.mjs`, and `examples/voice-visualizer-qa.video.mjs`).
+
 ## Scope history
 
 <!-- tri:scope-history -->

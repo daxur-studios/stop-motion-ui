@@ -48,11 +48,40 @@ export function defineDemo(definition: DemoDefinition | DemoDefinition['run']): 
 
 export type PresenterSize = 'hidden' | 'pill' | 'avatar' | 'card';
 
+export type PresenterVisualizer = 'orb' | 'bars' | 'wave';
+
+export type PresenterAnchor = 'corner' | 'cursor';
+
+export interface PresenterRendererContext {
+  container: HTMLElement;
+  speaker: { id: string; name: string; role?: string; accent: string };
+  size: PresenterSize;
+  state: 'speaking' | 'idle';
+  /** Smoothed instantaneous loudness, 0..1. */
+  level: number;
+  /** Smoothed 5-band speech magnitudes, each 0..1. */
+  bands: number[];
+  elapsedMs: number;
+  durationMs: number;
+  /** Normalized progress within the current turn, 0..1. */
+  progress: number;
+  text: string;
+}
+
+export interface PresenterRendererHandle {
+  update?(ctx: PresenterRendererContext): void;
+  unmount?(): void;
+}
+
 export interface SpeakerVisual {
   /** Static image path (relative to recipe) or URL. */
   image?: string;
+  /** Built-in audio-reactive voice visualization widget (`orb`, `bars`, or `wave`). */
+  visualizer?: PresenterVisualizer;
   /** Pre-rendered video clip path (relative to recipe) or URL. */
   video?: string;
+  /** Custom browser DOM/SVG/Canvas/Three.js renderer mount function evaluated inside the overlay Shadow DOM. */
+  renderer?: (ctx: PresenterRendererContext) => PresenterRendererHandle | (() => void) | void;
 }
 
 export interface SpeakerDefinition {
@@ -64,6 +93,8 @@ export interface SpeakerDefinition {
   accent?: string;
   /** Preferred corner slot for this speaker. */
   slot?: 'top-right' | 'bottom-right' | 'top-left' | 'bottom-left';
+  /** Anchor mode (`corner` stack or `cursor` dwell popup). Default `corner`. */
+  anchor?: PresenterAnchor;
   /** Default presenter size when speaking if not overridden on a turn. */
   defaultSize?: PresenterSize;
   /** Presenter visual asset configuration. */
@@ -85,6 +116,8 @@ export interface DialogueTurn {
   caption?: string;
   /** Presenter size for this speaker during this turn. */
   size?: PresenterSize;
+  /** Optional anchor override (`corner` or `cursor`) for this turn. */
+  anchor?: PresenterAnchor;
   /** Optional pause in ms after this turn before the next turn. */
   pauseAfterMs?: number;
 }
@@ -104,6 +137,10 @@ export interface VideoSegment {
   speaker?: string;
   /** Optional presenter size for single-narration shorthand. */
   presenterSize?: PresenterSize;
+  /** Optional anchor override (`corner` or `cursor`) for single-narration segments. */
+  presenterAnchor?: PresenterAnchor;
+  /** Cursor dwell delay in ms before showing `anchor: 'cursor'` presenters. */
+  cursorDwellMs?: number;
   /** Clear any presenters carried over from the previous segment before starting dialogue. */
   clearStage?: boolean;
   /** Sequential multi-turn dialogue for this segment. Exclusive with `narration` and `audio`. */
@@ -129,6 +166,10 @@ export interface VideoDefinition extends Omit<DemoDefinition, 'run' | 'seed'> {
   segments: VideoSegment[];
   /** Optional named cast of speakers for single- or multi-speaker demos. */
   speakers?: Record<string, SpeakerDefinition>;
+  /** Default presenter anchor (`corner` stack or `cursor` dwell popup). Default `corner`. */
+  presenterAnchor?: PresenterAnchor;
+  /** Default cursor rest dwell delay in ms before showing cursor-anchored popups. Default 400. */
+  cursorDwellMs?: number;
   /** Default pause in ms between consecutive dialogue turns. Default 350. */
   turnPauseMs?: number;
   /** Maximum source sample rate, 1–30. Default 15; capture may deliver fewer frames. */
