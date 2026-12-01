@@ -17,3 +17,4 @@ tags: [engineering-records, index]
 | [Reusable continuous video recipes](/docs/engineering-records/005_reusable-continuous-video.md) | [PLAN-005](/docs/plans/005_reusable-continuous-video.md) |
 | [Curated video templates and daily development stories](/docs/engineering-records/006_curated-video-templates.md) | [PLAN-006](/docs/plans/006_curated-video-templates.md) |
 | [Multi-speaker presenter stage](/docs/engineering-records/007_multi-speaker-presenter-stage.md) | [PLAN-007](/docs/plans/007_multi-speaker-presenter-stage.md) |
+| [Compact GIF export for screenshot demos](/docs/engineering-records/008_compact-gif-export.md) | [PLAN-008](/docs/plans/008_compact-gif-export.md) |

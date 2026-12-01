@@ -7,6 +7,7 @@ import { pathToFileURL } from 'node:url';
 import { tsImport } from 'tsx/esm/api';
 import { chromium } from 'playwright';
 import { renderScenario, rendererDir } from '../lib/render.mjs';
+import { renderGif } from '../lib/render-gif.mjs';
 import { captureDemo } from '../lib/capture.mjs';
 import { captureVideo } from '../lib/video.mjs';
 import { renderVideo } from '../lib/render-video.mjs';
@@ -14,12 +15,14 @@ import { command, mediaBinary } from '../lib/system.mjs';
 import { startApp } from '../lib/app-server.mjs';
 
 const usage = `Usage: stop-motion-ui <doctor|run|capture|render> [recipe-or-scenario] [options]
-  doctor                    Check browser, ffmpeg, ffprobe and bundled renderer.
+  doctor                    Check dependencies for the selected format.
   run <recipe.mjs|ts>        Capture and render an agent-authored demo.
   capture <recipe.mjs|ts>    Capture only; retain scenario for later rendering.
   render <scenario-dir>     Render an existing local manifest and assets.
-  --out <directory>         Parent directory for isolated run folders (default artifacts/videos/stop-motion).
-                           For render only, may be a new .mp4 path.
+  --out <directory>         Parent directory for isolated runs (artifacts/videos/stop-motion or artifacts/gifs/stop-motion).
+                           For render only, may be a new .mp4 or .gif path matching the format.
+  --format mp4|gif          Default mp4. GIF is silent and uses screenshot steps.
+  --gif-cursor-frames 0|3   Intermediate frames per GIF cursor move (default 0).
   --narration off|short|long Explicitly select silent video or supplied audio.
   --fps <1-60>              Default 30. --codec hevc|h264 (default hevc).
   --timeout-ms <ms>         Whole job limit; default 600000 (10 minutes).
@@ -39,10 +42,21 @@ const printResult = (result, compact = true) => process.stdout.write(JSON.string
 async function main() {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: {
     out: { type: 'string' }, narration: { type: 'string' }, fps: { type: 'string' }, codec: { type: 'string' },
+    format: { type: 'string' }, 'gif-cursor-frames': { type: 'string' },
     json: { type: 'boolean' }, help: { type: 'boolean' }, 'timeout-ms': { type: 'string' }, 'keep-source': { type: 'boolean' },
   } });
   const [action, input] = positionals;
   if (values.help || action === 'help' || !action) { console.log(usage); return; }
+  const format = values.format ?? 'mp4';
+  if (!['mp4', 'gif'].includes(format)) throw new Error('format must be mp4 or gif');
+  const gif = format === 'gif';
+  const cursorFrames = values['gif-cursor-frames'] ?? '0';
+  if (!['0', '3'].includes(cursorFrames)) throw new Error('GIF cursor frames must be 0 or 3');
+  if (!gif && values['gif-cursor-frames'] !== undefined) throw new Error('--gif-cursor-frames requires --format gif');
+  if (gif && (values.fps !== undefined || values.codec !== undefined || (values.narration !== undefined && values.narration !== 'off'))) {
+    throw new Error('GIF is silent and uses per-step holds. Omit --fps and --codec, and use --narration off if specifying narration.');
+  }
+  if (gif && action === 'capture') throw new Error('Capture saves a scenario. Use --narration off to capture silently, then render with --format gif.');
   if (values.json) {
     // Recipe diagnostics must not corrupt the single JSON result on stdout.
     console.log = console.error.bind(console);
@@ -59,12 +73,14 @@ async function main() {
   if (action === 'doctor') {
     stage = 'doctor';
     const checks = {};
-    for (const name of ['ffmpeg', 'ffprobe']) {
-      try { const { stdout } = await command(mediaBinary(name), ['-version'], { signal }); checks[name] = { ok: true, version: stdout.split('\n')[0] }; }
-      catch (error) { checks[name] = { ok: false, error: error.message }; }
+    if (!gif) {
+      for (const name of ['ffmpeg', 'ffprobe']) {
+        try { const { stdout } = await command(mediaBinary(name), ['-version'], { signal }); checks[name] = { ok: true, version: stdout.split('\n')[0] }; }
+        catch (error) { checks[name] = { ok: false, error: error.message }; }
+      }
+      try { await access(path.join(rendererDir, 'index.html')); checks.renderer = { ok: true }; }
+      catch { checks.renderer = { ok: false, error: 'Bundled renderer missing; rebuild/reinstall the package' }; }
     }
-    try { await access(path.join(rendererDir, 'index.html')); checks.renderer = { ok: true }; }
-    catch { checks.renderer = { ok: false, error: 'Bundled renderer missing; rebuild/reinstall the package' }; }
     let browser;
     try { browser = await chromium.launch({ headless: true }); checks.chromium = { ok: true, version: browser.version() }; }
     catch (error) { checks.chromium = { ok: false, error: `${error.message}\nInstall with: npx playwright install chromium` }; }
@@ -77,15 +93,15 @@ async function main() {
   if (!['run', 'capture', 'render'].includes(action) || !input || positionals.length !== 2) throw new Error(usage);
   const cwd = process.cwd();
   const source = path.resolve(input);
-  const exactVideo = action === 'render' && values.out?.endsWith('.mp4') ? path.resolve(values.out) : null;
-  if (exactVideo) { try { await access(exactVideo); throw new Error(`Refusing to overwrite ${exactVideo}`); } catch (error) { if (error.code !== 'ENOENT') throw error; } }
-  const output = exactVideo ? path.dirname(exactVideo) : path.resolve(values.out || 'artifacts/videos/stop-motion');
+  const exactOutput = action === 'render' && values.out?.endsWith(`.${format}`) ? path.resolve(values.out) : null;
+  if (exactOutput) { try { await access(exactOutput); throw new Error(`Refusing to overwrite ${exactOutput}`); } catch (error) { if (error.code !== 'ENOENT') throw error; } }
+  const output = exactOutput ? path.dirname(exactOutput) : path.resolve(values.out || (gif ? 'artifacts/gifs/stop-motion' : 'artifacts/videos/stop-motion'));
   await mkdir(output, { recursive: true });
   runDir = await mkdtemp(path.join(output, 'run-'));
   const resultPath = path.join(runDir, 'result.json');
   let definition;
   let scenarioDir = source;
-  let narration = values.narration || 'short';
+  let narration = gif ? 'off' : values.narration || 'short';
   let captureMode = 'reconstructed-screenshots';
   const job = async () => {
     if (action !== 'render') {
@@ -96,7 +112,8 @@ async function main() {
       definition = loaded.default?.default ?? loaded.default;
       if (!definition || typeof definition.run !== 'function') throw new Error('Recipe must default-export defineDemo or defineVideo with run: async (...) => ...');
       captureMode = definition.mode === 'continuous-browser-page' ? definition.mode : 'reconstructed-screenshots';
-      narration = values.narration || definition.narration || 'short';
+      if (gif && captureMode === 'continuous-browser-page') throw new Error('GIF export requires a defineDemo screenshot recipe.');
+      narration = gif ? 'off' : values.narration || definition.narration || 'short';
       if (!['off', 'short', 'long'].includes(narration)) throw new Error('narration must be off, short or long');
       stage = 'app-start';
       stopApp = await startApp(definition.webServer, { cwd, signal, log });
@@ -111,9 +128,19 @@ async function main() {
       try { await access(path.join(scenarioDir, 'recording.json')); captureMode = 'continuous-browser-page'; }
       catch (error) { if (error.code !== 'ENOENT') throw error; }
     }
+    if (gif && captureMode === 'continuous-browser-page') throw new Error('GIF export requires a retained screenshot scenario.');
     const render = captureMode === 'continuous-browser-page' ? renderVideo : renderScenario;
-    const rendered = action === 'capture' ? {} : await render(scenarioDir, runDir, { fps: Number(values.fps ?? 30), narration, codec: values.codec || 'hevc', signal, log });
-    if (exactVideo) { await copyFile(rendered.video, exactVideo, constants.COPYFILE_EXCL); rendered.video = exactVideo; }
+    let rendered = {};
+    if (action !== 'capture') {
+      rendered = gif
+        ? await renderGif(scenarioDir, runDir, { cursorFrames: Number(cursorFrames), signal, log })
+        : await render(scenarioDir, runDir, { fps: Number(values.fps ?? 30), narration, codec: values.codec || 'hevc', signal, log });
+    }
+    if (exactOutput) {
+      const key = gif ? 'gif' : 'video';
+      await copyFile(rendered[key], exactOutput, constants.COPYFILE_EXCL);
+      rendered[key] = exactOutput;
+    }
     // Only remove frames from the scenario created by this successful run.
     // Capture and explicit retention preserve rerenderable source material.
     const sourceRetained = action !== 'run' || captureMode !== 'continuous-browser-page' || Boolean(values['keep-source']);

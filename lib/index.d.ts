@@ -8,6 +8,12 @@ export interface StepOptions {
   durationMs?: number;
   ready?: (page: Page) => Promise<unknown>;
   radius?: number;
+  /** Include this step in GIF exports and optionally override its caption and hold. */
+  gif?: {
+    caption?: string;
+    /** Display time in milliseconds, a multiple of 10. Defaults to 1500. */
+    holdMs?: number;
+  };
 }
 export interface Demo {
   capture(options: StepOptions): Promise<void>;

@@ -1,6 +1,6 @@
 ---
 name: adopt-stop-motion-capture
-description: Generate MP4 UI or game walkthroughs with paced cursor input, accelerated waits and optional speech using the installed Stop Motion UI CLI and Playwright recipes.
+description: Generate MP4 UI or game walkthroughs and compact captioned GIFs using the installed Stop Motion UI CLI and Playwright recipes.
 ---
 
 # Stop Motion UI demos
@@ -8,10 +8,12 @@ description: Generate MP4 UI or game walkthroughs with paced cursor input, accel
 Use the installed `@daxur-studios/stop-motion-ui` dev dependency from the host repo. Read [the CLI and recipe guide](../../docs/agent-cli.md) for the API, narration contract and lifecycle details. Start from [the packaged example](../../examples/save-project.demo.mjs) when authoring a new recipe.
 
 1. Read the host repo instructions and identify its app start command, demo URL and readiness signals.
-2. Run `npx --no-install stop-motion-ui doctor --json`. Missing Chromium can be installed with `npx playwright install chromium`; ffmpeg and ffprobe must be available on the machine.
+2. Run `npx --no-install stop-motion-ui doctor --json` for MP4, or add `--format gif` for a GIF capture. Install missing Chromium with `npx playwright install chromium`. MP4 also needs ffmpeg and ffprobe.
 3. Choose `defineDemo` for reconstructed screenshot walkthroughs, or `defineVideo` for continuous games/animation. Use ordinary Playwright locators and application readiness signals. For screenshot mode, start with `demo.capture` and give each step a stable unique ID. For continuous mode, read [the continuous guide](../../docs/agent-cli.md#continuous-games-and-animation) and start from [its example](../../examples/continuous.demo.mjs): predeclare ordered segments and prepare/navigate the app in `ready(page)`. Keep recipes and narration text in the host repo.
-4. Run `npx --no-install stop-motion-ui run demos/example.demo.mjs --out artifacts/videos/example --json`. Put generated videos in `artifacts/videos/<topic>/` in each repo and ensure `artifacts/` is gitignored. The tool privately manages its renderer; there is no scenario import into another checkout and no replay app to start.
-5. Inspect `result.json`, the contact sheet and relevant full frames. Play the MP4 when the client supports it. Distinguish functional assertions, visual observations and audio checks. Deliver the returned video using the client method below and report limitations accurately.
+4. For MP4, run `npx --no-install stop-motion-ui run demos/example.demo.mjs --out artifacts/videos/example --json`. For GIF, use `--format gif --out artifacts/gifs/example`. Keep `artifacts/` gitignored. The tool manages rendering locally.
+5. Inspect `result.json` and the exported media. For MP4, also check the contact sheet and relevant full frames. Distinguish functional assertions, visual observations and audio checks. Report playback limitations accurately.
+
+For a **compact GIF**, use `defineDemo` and put `gif: { caption: 'Deploying v2.8.0', holdMs: 2500 }` on each screenshot step you want to include. The hold is independent of the time the app takes to reach its next state. Instant cursor jumps are the default. Use `--gif-cursor-frames 3` when the pointer motion helps explain an action. The GIF is silent, and a retained scenario can be exported again with `render <scenario-dir> --format gif`. In Codex, embed the GIF with `![Demo GIF](<absolute-path-to-demo.gif>)`. See [Compact GIFs](../../docs/agent-cli.md#compact-gifs) for defaults and a command example.
 
 In **Codex desktop/remote chat**, put `![Demo video](<absolute-path-to-demo.mp4>)` in the response, replacing the placeholder with the actual absolute file path (Windows: forward slashes). Keep the leading `!`; a plain link/path is only a fallback. The user confirmed phone playback of the pilot's H.264/AAC MP4 on 2026-11-05. No public host, separate upload call or replay app was used. In **Claude Code**, use its available `SendUserFile` tool with absolute `files`, `display: "render"`, `status: "normal"` and a caption. Antigravity is untested. See [delivery details](../../docs/agent-cli.md#discovery-and-delivery). Sharing alone does not require loading video into model context or establish content acceptance.
 

@@ -1,6 +1,6 @@
 # Agent video demos
 
-Install `@daxur-studios/stop-motion-ui` as a dev dependency in each consuming repo. The package is currently private, distributed through local tarballs. Node 22.18+, Chromium, ffmpeg and ffprobe are required. `FFMPEG_PATH` and `FFPROBE_PATH` override binary discovery. Install a browser once with `npx playwright install chromium`.
+Install `@daxur-studios/stop-motion-ui` as a dev dependency in each consuming repo. The package is currently private, distributed through local tarballs. Use Node 22.18+ and install Chromium once with `npx playwright install chromium` to capture a recipe. MP4 also requires ffmpeg and ffprobe. `FFMPEG_PATH` and `FFPROBE_PATH` override binary discovery.
 
 In this checkout, create `ignore/packages`, then run `npm pack --pack-destination ignore/packages`. In a consumer, run `npm install --save-dev <archive-path>`. The tarball includes the built renderer, capture helpers, CLI, examples and skill; consumers need no Angular dependency or source checkout.
 
@@ -23,7 +23,21 @@ Copy [the example](../examples/save-project.demo.mjs) and [its fixture server](.
 
 Each `demo.capture`, `click`, `circle`, `scrollTo` or `waitFor` step needs a unique `id` containing letters, digits, `_` or `-`. Start with a `capture` to establish the initial frame. `click` captures after its optional `ready` callback and records scrolling if it must bring the target into view. `scrollTo` samples six controlled positions. `waitFor(callback, options)` captures endpoints around a real readiness condition; it does not continuously record the wait. Screenshots settle finite CSS animations and disable infinite ones. Use direct recording to assess continuous gameplay/animation; these reconstructed demos do not establish performance or motion fidelity.
 
-Cursor continuity belongs to the renderer: moves and circles connect at their displayed endpoints; waits and animated scrolls add a visible approach if their requested pointer position differs. Recipe authors do not need to sleep for reconstructed cursor movement: await the `demo` helper and use `ready` for application state. Use `defineVideo` below for continuous motion; its awaited mouse helpers provide real-time pacing.
+The MP4 renderer connects cursor moves and circles at their displayed endpoints. Waits and animated scrolls add a visible approach if their requested pointer position differs. Await the `demo` helper and use `ready` for application state. Use `defineVideo` below for continuous motion and paced input.
+
+## Compact GIFs
+
+Use `defineDemo` for a silent, looping GIF. Mark the screenshots you want with `gif: { caption, holdMs }` on their steps. For a deployment, capture the live version, the deploying state and the final version. Wait for those states through the app's readiness signals. Each `holdMs` controls how long readers see that step, independent of the real deployment time.
+
+```sh
+npx --no-install stop-motion-ui doctor --format gif --json
+npx --no-install stop-motion-ui run demos/deployment.demo.mjs --format gif --out artifacts/gifs/deployment --json
+npx --no-install stop-motion-ui render <scenario-dir> --format gif --gif-cursor-frames 3 --json
+```
+
+When any step has a `gif` setting, only those marked steps appear. Use `gif: {}` to include a step with defaults. A retained scenario without GIF settings uses all events with screenshots. Captions appear below the screenshot and default to the step's narration text when available. Set `caption: ''` for a blank caption. Holds default to 1500 ms and accept multiples of 10 from 20 to 60000 ms.
+
+The cursor jumps by default. `--gif-cursor-frames 3` adds three intermediate frames within each outgoing hold that has time for them. The loop duration stays fixed. Scrolls, waits and circles contribute their final screenshots. GIF runs use Sharp, the package's existing image dependency, and skip speech generation. Rendering a retained GIF scenario needs neither Chromium nor ffmpeg. `result.json` includes the GIF path, dimensions, frame count, duration and byte size.
 
 ## Continuous games and animation
 
