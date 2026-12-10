@@ -1,7 +1,16 @@
 {
   "name": "@daxur-studios/stop-motion-ui",
   "version": "0.3.0",
-  "private": true,
+  "description": "Agent-driven stop-motion capture and video renderer: realistic mouse motion, click animations, narration and H.264/AAC MP4 output for UI demos.",
+  "keywords": [
+    "playwright",
+    "screen-recording",
+    "video",
+    "capture",
+    "demo",
+    "agent"
+  ],
+  "homepage": "https://github.com/daxur-studios/stop-motion-ui#readme",
   "type": "module",
   "bin": {
     "stop-motion-ui": "bin/stop-motion-ui.mjs"
@@ -35,6 +44,10 @@
   },
   "license": "MIT",
   "author": "Daxur <daxur.studios@gmail.com>",
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  },
   "repository": {
     "type": "git",
     "url": "https://github.com/daxur-studios/stop-motion-ui.git"
