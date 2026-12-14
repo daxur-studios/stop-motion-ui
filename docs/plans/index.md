@@ -18,12 +18,12 @@ tags: [plans, index]
 | [Curated video templates and daily development stories](/docs/plans/006_curated-video-templates.md) | planned | [ER 006](/docs/engineering-records/006_curated-video-templates.md) |
 | [Multi-speaker presenter stage](/docs/plans/007_multi-speaker-presenter-stage.md) | planned | [ER 007](/docs/engineering-records/007_multi-speaker-presenter-stage.md) |
 | [Compact GIF export for screenshot demos](/docs/plans/008_compact-gif-export.md) | done | [ER 008](/docs/engineering-records/008_compact-gif-export.md) |
-| [Video-first demo playground and agent workflow](/docs/plans/009_video-first-playground.md) | done | [ER 009](/docs/engineering-records/009_video-first-playground.md) |
-| [Cinematic rover walkthrough](/docs/plans/010_cinematic-rover.md) | done | [ER 010](/docs/engineering-records/010_cinematic-rover.md) |
-| [Share cinematic tools with Triangular games](/docs/plans/011_shared-game-cameras.md) | done | [ER 011](/docs/engineering-records/011_shared-game-cameras.md) |
-| [Automatic rover camera angles](/docs/plans/012_automatic-rover-camera.md) | done | [ER 012](/docs/engineering-records/012_automatic-rover-camera.md) |
-| [Moving obstacles and convoy framing](/docs/plans/013_moving-obstacles.md) | done | [ER 013](/docs/engineering-records/013_moving-obstacles.md) |
-| [Preferred rover camera](/docs/plans/014_preferred-rover.md) | done | [ER 014](/docs/engineering-records/014_preferred-rover.md) |
-| [Reactive rover camera](/docs/plans/015_reactive-rover.md) | done | [ER 015](/docs/engineering-records/015_reactive-rover.md) |
-| [Blind agent capture trials](/docs/plans/016_blind-agent-trials.md) | done | [ER 016](/docs/engineering-records/016_blind-agent-trials.md) |
-| [Narrated focus and drag gestures](/docs/plans/017_narration-focus.md) | done | [ER 017](/docs/engineering-records/017_narration-focus.md) |
+| [Video-first demo playground and agent workflow](/docs/plans/009_video-first-playground.md) | archived | [ER 009](/docs/engineering-records/009_video-first-playground.md) |
+| [Cinematic rover walkthrough](/docs/plans/010_cinematic-rover.md) | archived | [ER 010](/docs/engineering-records/010_cinematic-rover.md) |
+| [Share cinematic tools with Triangular games](/docs/plans/011_shared-game-cameras.md) | archived | [ER 011](/docs/engineering-records/011_shared-game-cameras.md) |
+| [Automatic rover camera angles](/docs/plans/012_automatic-rover-camera.md) | archived | [ER 012](/docs/engineering-records/012_automatic-rover-camera.md) |
+| [Moving obstacles and convoy framing](/docs/plans/013_moving-obstacles.md) | archived | [ER 013](/docs/engineering-records/013_moving-obstacles.md) |
+| [Preferred rover camera](/docs/plans/014_preferred-rover.md) | archived | [ER 014](/docs/engineering-records/014_preferred-rover.md) |
+| [Reactive rover camera](/docs/plans/015_reactive-rover.md) | archived | [ER 015](/docs/engineering-records/015_reactive-rover.md) |
+| [Blind agent capture trials](/docs/plans/016_blind-agent-trials.md) | archived | [ER 016](/docs/engineering-records/016_blind-agent-trials.md) |
+| [Narrated focus and drag gestures](/docs/plans/017_narration-focus.md) | archived | [ER 017](/docs/engineering-records/017_narration-focus.md) |
