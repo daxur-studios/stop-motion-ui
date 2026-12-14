@@ -1,0 +1,99 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Flight desk</title>
+<style>
+  * { box-sizing:border-box }
+  body { margin:0; background:#f0f4f8; color:#14283e; font:18px Arial,sans-serif; user-select:none }
+  header,section,button,output { display:flex; align-items:center; justify-content:space-between }
+  header { background:#132d45; color:white; padding:22px 34px; font-size:24px }
+  header span { color:#b9d0e1; font-size:17px }
+  main { margin:26px 32px }
+  small { font-size:16px; color:#63788c; font-weight:normal }
+  article,output { border:1px solid #d4dee7; background:white; border-radius:14px; overflow:hidden }
+  section { position:relative; height:103px; border-top:1px solid #dde5ed; padding:0 20px; line-height:1.45; font-weight:bold }
+  section::before { content:''; position:absolute; inset:0 0 0 188px; background:repeating-linear-gradient(to right,#d8e2ed 0 1px,transparent 1px 150px) }
+  nav { padding:15px 0 15px 166px; display:grid; grid-template-columns:repeat(5,150px); color:#50657b; font-size:16px }
+  button { border:none; border-radius:9px; padding:14px 22px; background:#1655c5; color:white; font:bold 19px Arial; cursor:pointer }
+  button:hover { filter:brightness(.93) }
+  .card { position:absolute; width:198px; background:#e4ecfc; color:#174392; border-left:5px solid #5480cc; border-radius:9px; display:block; padding:10px 15px; font:bold 20px/1.35 Arial; text-align:left }
+  .card span { font:17px Arial }
+  #flight { left:488px; background:#1655c5; border:none; color:white; cursor:grab; touch-action:none }
+  #flight.held { box-shadow:0 8px 16px #122c4e52; background:#133f92; transform:translateY(-5px) }
+  #busy { left:140px; width:213px }
+  #busy.conflict { color:#902e17; background:#ffeadf; border-color:#d7542d }
+  output { padding:16px 20px; margin-top:22px; min-height:86px; font-weight:bold; line-height:1.4 }
+  [hidden] { display:none }
+  dialog { width:490px; padding:30px; border:none; border-radius:20px; color:inherit; box-shadow:0 16px 50px #14283e44 }
+  dialog::backdrop { background:#0b243f85 }
+  h2 { margin:0 0 8px; font-size:26px }
+  #ben { margin:32px 0; width:100%; background:white; border:2px solid #cad6e2; color:inherit; padding:19px }
+  #ben[aria-pressed=true] { border-color:#1655c5; background:#e6efff; color:#1655c5 }
+  #apply { margin-left:auto }
+  #apply:disabled { background:#b9c5d3 }
+</style>
+<header><b>✈ &nbsp; Flight desk</b><span>Mon 14 Dec &nbsp; / &nbsp; Departures</span></header>
+<main>
+  <article>
+    <nav><b>07:30</b><b>08:00</b><b>08:30</b><b>09:00</b><b>09:30</b></nav>
+    <section><div>Amsterdam<br><small>Gate 01</small></div>
+      <button class="card" id="flight" data-testid="flight" data-pixels-per-minute="5">DX 105<br><span>08:30 · Sam Dale</span></button>
+    </section>
+    <section><div>Lisbon<br><small>Gate 02</small></div>
+      <div class="card" style="left:550px">DX 248<br><span>08:42 · Ada Ross</span></div>
+    </section>
+    <section><div>Madrid<br><small>Gate 03</small></div>
+      <div class="card" id="busy" data-testid="busy">DX 612<br><span>Sam Dale · to 08:03</span></div>
+    </section>
+  </article>
+  <output><div id="notice">Drag a flight to change its departure time.</div><button id="review" hidden>Review crew</button></output>
+</main>
+<dialog aria-label="Review crew">
+  <h2>Replace Sam Dale</h2>
+  <small>DX 105 &nbsp; / &nbsp; Amsterdam &nbsp; / &nbsp; 07:50</small>
+  <button id="ben" aria-pressed="false">Ben Lee <span>Available</span></button>
+  <button id="apply" disabled>Apply change</button>
+</dialog>
+<script type="module">
+  const get = id => document.getElementById(id);
+  const flight = get('flight'), review = get('review'), ben = get('ben'), apply = get('apply');
+  const sheet = document.querySelector('dialog');
+  let start;
+  flight.onpointerdown = e => {
+    start = e.clientX;
+    flight.setPointerCapture(e.pointerId);
+    flight.classList.add('held');
+  };
+  flight.onpointermove = e => {
+    if (!flight.hasPointerCapture(e.pointerId)) return;
+    const delta = e.clientX - start;
+    flight.style.left = 488 + delta + 'px';
+    const minutes = 510 + Math.round(delta / Number(flight.dataset.pixelsPerMinute));
+    const time = new Date(minutes * 60000).toISOString().slice(11, 16);
+    flight.querySelector('span').textContent = time + ' · Sam Dale';
+  };
+  flight.onpointerup = e => {
+    flight.classList.remove('held');
+    // Only the forty-minute move is part of this exercise.
+    if (Math.abs(e.clientX - start + 200) > 2) {
+      flight.style.left = '488px';
+      flight.querySelector('span').textContent = '08:30 · Sam Dale';
+      return;
+    }
+    flight.querySelector('span').textContent = '07:50 · Sam Dale';
+    get('busy').classList.add('conflict');
+    get('notice').textContent = 'Sam is busy on DX 612 until 08:03.';
+    review.hidden = false;
+  };
+  review.onclick = () => { review.hidden = true; sheet.showModal(); };
+  ben.onclick = () => {
+    ben.setAttribute('aria-pressed', 'true');
+    ben.querySelector('span').textContent = '✓ Selected';
+    apply.disabled = false;
+  };
+  apply.onclick = () => {
+    sheet.close();
+    flight.querySelector('span').textContent = '07:50 · Ben Lee';
+    get('busy').classList.remove('conflict');
+    get('notice').textContent = '✓  Departure updated. No crew conflicts.';
+  };
+</script>

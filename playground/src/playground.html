@@ -1,0 +1,117 @@
+<div id="smu-examples" [class.clean]="clean">
+  @if (!clean) {
+  <header class="bar">
+    <div class="brand row">
+      <div class="glyph" aria-hidden="true"><b></b><b></b><b></b></div>
+      Stop Motion UI
+    </div>
+    <nav class="switch" aria-label="Example">
+      <a href="/inbox" [attr.aria-current]="!game ? 'page' : null">2D app</a>
+      <a href="/rover" [attr.aria-current]="game ? 'page' : null">3D game</a>
+    </nav>
+  </header>
+  }
+  <main>
+    @if (!clean) {
+    <div class="heading">
+      <div>
+        <h1>{{game ? 'Rover traverse' : 'Resolve a ticket'}}</h1>
+        <div class="byline">
+          {{game ? 'Triangular Engine · Camera tracking and scene interaction' : 'Playwright · Assignment and
+          status changes'}}
+        </div>
+      </div>
+      <button class="outline" (click)="toggleRecipe()" [attr.aria-expanded]="showRecipe">
+        {{showRecipe ? 'Hide recipe' : 'View recipe'}}
+      </button>
+    </div>
+    }
+    <div class="layout">
+      <section class="panel stage" [attr.data-ready]="ready()" aria-label="Interactive example">
+        @if (game) {
+        <div class="scene">
+          <canvas #canvas aria-label="Rover and scout on the surface of Mars"></canvas>
+          <div class="tracking" data-testid="rover-box" hidden><span>ROVER 01</span></div>
+          <div class="tracking" data-testid="scout-box" hidden><span>SCOUT</span></div>
+          <div class="relay" data-testid="relay" role="status" hidden><span>Relay online</span></div>
+          @if (error()) {
+          <div class="hud" role="alert">{{error()}}</div>
+          } @else {
+          <div class="hud" data-testid="motion">
+            {{ready() ? (camera === 'auto' ? 'auto · ' + angle() : camera) + ' · ' + motion() : 'Loading rover…'}}
+          </div>
+          }
+        </div>
+        <div class="dock">
+          <div class="switch" role="group" aria-label="Camera">
+            <button [attr.aria-pressed]="camera === 'wide'" (click)="view('wide',focus)">Wide</button>
+            <button [attr.aria-pressed]="camera === 'side'" (click)="view('side',focus)">Side follow</button>
+            <button [attr.aria-pressed]="camera === 'chase'" (click)="view('chase',focus)">Chase</button>
+            <button [attr.aria-pressed]="camera === 'auto'" (click)="view('auto',focus)">Auto</button>
+          </div>
+          <label class="check"
+            ><input type="checkbox" [checked]="focus" (change)="view(camera,!focus)" />Track both</label
+          >
+          <label class="check"><input type="checkbox" [checked]="route === 'rocks'" (change)="changeRoute(route === 'rocks' ? 'open' : 'rocks')" />Rock pass</label>
+          <label class="check"><input type="checkbox" [checked]="route === 'traffic'" (change)="changeRoute(route === 'traffic' ? 'open' : 'traffic')" />Traffic</label>
+          <button class="primary" (click)="drive()" [disabled]="!ready()">
+            {{motion() === 'driving' ? 'Pause rover' : motion() === 'arrived' ? 'Drive again' : 'Drive
+            rover'}}
+          </button>
+        </div>
+        } @else {
+        <div class="inbox">
+          <div class="toolbar">
+            Support inbox <span class="byline" data-testid="count">{{open}} open</span>
+          </div>
+          <div class="letters">
+            <div class="queue">
+              @for (item of tickets; track item; let i = $index) {
+              <button
+                class="ticket"
+                [attr.aria-pressed]="i === selected"
+                (click)="selected = i; shot = level"
+              >
+                {{item[0]}} <span>{{['Open','Assigned to you','Resolved'][levels[i]]}}</span>
+              </button>
+              }
+            </div>
+            <div class="detail">
+              <div class="sub">Ticket #{{1048 - selected}}</div>
+              <h2>{{ticket[0]}}</h2>
+              <div class="row"><span class="face">{{ticket[1].charAt(0)}}</span>{{ticket[1]}}</div>
+              <div class="message">{{ticket[2]}}</div>
+              <div class="row">
+                <button class="primary" (click)="jump((level + 1) % 3)">
+                  {{['Assign to me','Resolve ticket','Reopen ticket'][level]}}
+                </button>
+                <span class="result" role="status">{{['','Assigned to you','Ticket resolved'][level]}}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+        }
+      </section>
+      @if (!clean) {
+      <aside class="panel">
+        <div class="sub">Walkthrough</div>
+        @for (item of shots; track item; let i = $index) {
+        <button class="shot" [attr.aria-pressed]="shot === i" (click)="jump(i)">
+          <span class="num">{{i+1}}</span><span>{{item[0]}}<small>{{item[1]}}</small></span>
+        </button>
+        }
+        <div class="hint" aria-live="polite">
+          {{game ? (focus ? 'Tracking both vehicles' : 'Tracking off') : (shot === 3 ? open + ' open · ' + (3-open) +
+          ' resolved' : 'Ticket #' + (1048-selected))}}
+        </div>
+      </aside>
+      }
+    </div>
+    @if (showRecipe) {
+    <section class="panel recipe">
+      <div class="sub">Playwright recipe</div>
+      <pre>{{source()}}</pre>
+    </section>
+    }
+  </main>
+</div>

@@ -3,7 +3,21 @@ import assert from 'node:assert/strict';
 import { mkdtemp, writeFile, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { daxurSpeech } from '../lib/daxur-speech.mjs';
+import { daxurSpeech, kokoroSpeech } from '../lib/daxur-speech.mjs';
+
+test('local Kokoro uses the selected voice and passes narration as one literal argument', async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), 'local-speech-'));
+  const fake = path.join(directory, 'daxur.mjs');
+  await writeFile(fake, `import { writeFileSync } from 'node:fs';
+    const args = process.argv.slice(2);
+    writeFileSync(args[args.indexOf('--out') + 1], JSON.stringify(args));`);
+  const provider = kokoroSpeech({ command: [process.execPath, fake] });
+  const outputPath = path.join(directory, 'local voice.wav');
+  const text = '-- Sample "test" & more';
+  const result = await provider.synthesize({ outputPath, text, options: {voice:'af_heart'}, signal: new AbortController().signal });
+  assert.equal(result, outputPath);
+  assert.deepEqual(JSON.parse(await readFile(result, 'utf8')), ['tts','--engine','kokoro','--voice','af_heart','--out',outputPath,'--',text]);
+});
 
 test('Daxur adapter preserves literal narration, validates output and stops owned processes', async () => {
   const directory = await mkdtemp(path.join(tmpdir(), 'stop-motion-daxur-'));

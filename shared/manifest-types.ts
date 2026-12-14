@@ -145,6 +145,8 @@ export interface CircleAction extends BaseEvent {
  * of crops.
  */
 export interface AsyncWaitAction extends BaseEvent {
+  /** A lead or cleanup frame around a screenshot cue. Omit from GIF stills. */
+  focusTransition?: boolean;
   type: 'asyncWait';
   /** CSS selector for the element whose change motivated this wait, for debugging/reference only. */
   target: string;

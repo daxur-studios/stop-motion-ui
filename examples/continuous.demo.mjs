@@ -1,7 +1,7 @@
 import { defineVideo } from '@daxur-studios/stop-motion-ui';
 
 // Copy fixture-server.mjs alongside this recipe. Use the same command as defineDemo:
-// stop-motion-ui run demos/continuous.demo.mjs --out artifacts/demos --json
+// node ./node_modules/@daxur-studios/stop-motion-ui/bin/stop-motion-ui.mjs run demos/continuous.demo.mjs --out artifacts/videos/save --json
 export default defineVideo({
   baseURL: 'http://127.0.0.1:4237',
   webServer: {

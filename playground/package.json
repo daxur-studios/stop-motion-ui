@@ -1,0 +1,30 @@
+{
+  "name": "stop-motion-playground",
+  "version": "0.0.0",
+  "license": "MIT",
+  "author": "Daxur <daxur.studios@gmail.com>",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/daxur-studios/stop-motion-ui.git",
+    "directory": "playground"
+  },
+  "scripts": {
+    "start": "node prepare.mjs && ng serve",
+    "build": "node prepare.mjs && ng build"
+  },
+  "private": true,
+  "dependencies": {
+    "@angular/common": "20.3.17",
+    "@angular/compiler": "20.3.17",
+    "@angular/core": "20.3.17",
+    "@angular/platform-browser": "20.3.17",
+    "rxjs": "~7.8.0",
+    "tslib": "^2.3.0"
+  },
+  "devDependencies": {
+    "@angular/build": "20.3.17",
+    "@angular/cli": "20.3.17",
+    "@angular/compiler-cli": "20.3.17",
+    "typescript": "~5.9.3"
+  }
+}

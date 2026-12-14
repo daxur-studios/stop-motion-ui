@@ -8,7 +8,9 @@ import { fileURLToPath } from 'node:url';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { chromium } from 'playwright';
+import sharp from 'sharp';
 import { createPacedMouse } from '../lib/paced-mouse.mjs';
+import { createVideoOverlay } from '../lib/video-overlay.mjs';
 import { command, mediaBinary } from '../lib/system.mjs';
 import { validateRecording } from '../lib/render-video.mjs';
 
@@ -18,6 +20,42 @@ async function invoke(args) {
   try { const r = await exec(process.execPath, [path.join(root, 'bin/stop-motion-ui.mjs'), ...args, '--json'], { cwd: root, timeout: 60_000, maxBuffer: 2 * 1024 * 1024 }); return { code: 0, result: JSON.parse(r.stdout) }; }
   catch (error) { if (!error.stdout) throw error; return { code: error.code, result: JSON.parse(error.stdout) }; }
 }
+test('host page doctor checks MP4 tools and leaves browser verification to Playwright Test', async () => {
+  const { code, result } = await invoke(['doctor', '--host-page', '--codec', 'h264']);
+  assert.equal(code, 0, JSON.stringify(result));
+  assert.deepEqual(result.browser, { owner: 'host', required: 'chromium', checked: false });
+  assert.ok(result.features.includes('recordPage'));
+  assert.deepEqual(Object.keys(result.checks).sort(), ['encoder', 'ffmpeg', 'ffprobe']);
+  assert.equal(result.checks.encoder.encoder, 'libx264');
+  for (const args of [['doctor', 'missing.spec.ts'], ['doctor', '--format', 'gif'], ['run', 'missing.spec.ts']]) {
+    const failure = await invoke([...args, '--host-page']);
+    assert.equal(failure.code, 1);
+    assert.match(failure.result.error, /--host-page is for doctor/);
+  }
+});
+
+test('continuous pointer has a black edge on white, including while pressed', async () => {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.setContent('<body style="background:white"></body>');
+    const point = { x: 80, y: 80 };
+    await page.mouse.move(point.x, point.y);
+    const overlay = createVideoOverlay(page, point);
+    await overlay.install();
+    // Sample through the arrowhead at its real hotspot, including both edges.
+    for (const pressed of [false, true]) {
+      if (pressed) await page.mouse.down();
+      const row = await page.screenshot({ clip: { x: point.x - 3, y: point.y + 10, width: 24, height: 1 } });
+      const pixels = await sharp(row).greyscale().raw().toBuffer();
+      assert.ok(pixels[3] < 40 && pixels.slice(12).some(v => v < 80), 'both edges should be dark');
+      assert.ok(pixels[8] > 160, 'the arrow should retain a light interior');
+    }
+    await page.mouse.up();
+    await overlay.dispose();
+  } finally { await browser.close(); }
+});
+
 test('paced input renders intermediate positions and refuses covered or disabled targets', async () => {
   const browser = await chromium.launch({ headless: true });
   try {
@@ -65,6 +103,12 @@ test('continuous CLI retains real footage, retimes waits, pads speech, rerenders
     }});`;
   try {
     await writeFile(recipe, content);
+    const preflight = await invoke(['doctor', recipe, '--codec', 'h264']);
+    assert.equal(preflight.code, 0, JSON.stringify(preflight.result));
+    assert.equal(preflight.result.checks.encoder.encoder, 'libx264');
+    assert.equal(preflight.result.checks.renderer, undefined);
+    assert.equal(preflight.result.defaults.captureFps, 24);
+    assert.ok(preflight.result.features.includes('reviewFrames'));
     const first = await invoke(['run', recipe, '--out', out, '--fps', '12', '--keep-source']);
     assert.equal(first.code, 0, JSON.stringify(first.result));
     const r = first.result;
@@ -84,6 +128,14 @@ test('continuous CLI retains real footage, retimes waits, pads speech, rerenders
     assert.ok(mapping.pointerTrack.filter(p => p.outputTime !== null).length >= 10);
     assert.ok(Math.abs(mapping.outputDuration - r.durationSeconds) < 0.1);
     await access(r.contactSheet);
+    assert.deepEqual(r.reviewFrames.map(f => f.id), mapping.segments.map(s => s.id));
+    for (const [i, preview] of r.reviewFrames.entries()) {
+      const segment = mapping.segments[i];
+      assert.ok(preview.seconds >= segment.outputStart - 1e-6);
+      assert.ok(preview.seconds < segment.outputStart + segment.outputDuration);
+      const bytes = await readFile(preview.file);
+      assert.equal(bytes.readUInt16BE(), 0xffd8, 'each output segment has a JPEG preview');
+    }
     const silent = await invoke(['render', r.scenarioDir, '--out', out, '--fps', '12', '--codec', 'h264', '--narration', 'off']);
     assert.equal(silent.code, 0, JSON.stringify(silent.result));
     assert.equal(silent.result.captureMode, 'continuous-browser-page');

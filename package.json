@@ -1,7 +1,7 @@
 {
   "name": "@daxur-studios/stop-motion-ui",
-  "version": "0.3.0",
-  "description": "Agent-driven stop-motion capture and video renderer: realistic mouse motion, click animations, narration and H.264/AAC MP4 output for UI demos.",
+  "version": "0.4.0",
+  "description": "Record Playwright walkthroughs of web apps and games with paced input, narration and HEVC or H.264 MP4 output.",
   "keywords": [
     "playwright",
     "screen-recording",
@@ -25,9 +25,11 @@
   "files": [
     "bin/",
     "lib/",
-    "dist/",
+    "dist/capture-session.mjs",
+    "dist/canvas/",
     "skills/adopt-stop-motion-capture/",
     "examples/",
+    "docs/ADOPTION-GUIDE.md",
     "docs/agent-cli.md",
     "LICENSE"
   ],
@@ -55,19 +57,23 @@
   "scripts": {
     "build:package": "node scripts/build-package.mjs",
     "prepack": "npm run build:package",
+    "pretest": "node -e \"require('node:fs').mkdirSync('ignore', {recursive:true})\" && npm run build:package",
     "test": "node --test tests/*.test.mjs",
     "setup": "npm install",
-    "dev": "node scripts/cli.mjs dev",
-    "capture": "node scripts/cli.mjs capture",
-    "narrate": "node scripts/cli.mjs narrate",
-    "generate-narration": "node scripts/cli.mjs narrate-all",
-    "export-video": "node scripts/cli.mjs export",
-    "export-video:legacy": "node scripts/cli.mjs export --legacy",
-    "import-scenario": "node scripts/cli.mjs import-scenario"
+    "dev": "npm run start --workspace playground",
+    "build:playground": "npm run build --workspace playground",
+    "check:traffic": "node playground/prepare.mjs --check-traffic && node artifacts/playground-check/traffic.mjs",
+    "check:playground": "npm run check:traffic && node playground/check.mjs",
+    "demo:inbox": "node bin/stop-motion-ui.mjs run demos/inbox.video.mjs --out artifacts/videos/inbox --json",
+    "demo:occlusion": "node bin/stop-motion-ui.mjs run demos/occlusion.video.mjs --out artifacts/videos/occlusion --json",
+    "demo:traffic": "node bin/stop-motion-ui.mjs run demos/traffic.video.mjs --out artifacts/videos/traffic --json",
+    "demo:live": "node bin/stop-motion-ui.mjs run demos/live.video.mjs --out artifacts/videos/live --json",
+    "demo:compare": "node bin/stop-motion-ui.mjs run demos/compare.video.mjs --out artifacts/videos/compare --json",
+    "demo:rover": "node bin/stop-motion-ui.mjs run demos/rover.video.mjs --out artifacts/videos/rover --json"
   },
   "workspaces": [
     "shared",
     "capture/playwright",
-    "replay-app"
+    "playground"
   ]
 }

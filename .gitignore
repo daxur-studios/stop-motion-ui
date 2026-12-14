@@ -1,13 +1,12 @@
 ignore/
 /artifacts/
+/playground/generated/
 voices/
 node_modules/
 dist/
 .angular/cache/
 
-# Local TTS settings (provider choice + ElevenLabs API key) saved by the
-# Settings panel via dev-server.mjs — never commit this, it can contain a
-# real API key. See docs/adr/ADR-014-tts-settings-ui.md.
+# Keep credentials left by the retired local settings page private.
 .local-tts-config.json
 
 __pycache__/
@@ -15,16 +14,5 @@ __pycache__/
 
 screenshots/
 
-# Exported demo videos — generated build output (export-video.mjs /
-# playwright-export.mjs, normally triggered via dev-server.mjs's POST
-# /api/video), written by default into each scenario's own directory
-# (e.g. replay-app/public/test-scenarios/{scenario}/export.mp4, or the older
-# replay/test-scenarios/{scenario}/exports/*.mp4). These can get large and
-# are regenerated on demand, so — same rationale as narration audio living
-# under ignore/audio/ instead of public/ — they shouldn't be tracked.
-# NOTE: replay/test-scenarios/scenario-1/exports/scenario-1-short.mp4 is
-# already committed from before this rule existed; this .gitignore entry
-# only stops *new* changes to it from being tracked, it does NOT remove it
-# from git history. To actually untrack it, run (yourself — not Claude):
-#   git rm --cached replay/test-scenarios/scenario-1/exports/scenario-1-short.mp4
+# Ignore regenerated MP4s, including exports alongside saved legacy scenarios.
 *.mp4

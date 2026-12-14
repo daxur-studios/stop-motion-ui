@@ -15,7 +15,15 @@ export interface StepOptions {
     holdMs?: number;
   };
 }
+export interface FocusOptions {
+  label?: string;
+  tone?: 'green' | 'neutral';
+  /** Preview a destination relative to the locator in CSS pixels. */
+  offset?: { x?: number; y?: number };
+}
 export interface Demo {
+  /** Park the simulated pointer and hold a labelled still for this step. */
+  focus(locator: Locator, options: StepOptions & FocusOptions): Promise<void>;
   capture(options: StepOptions): Promise<void>;
   click(locator: Locator, options: StepOptions): Promise<void>;
   circle(locator: Locator, options: StepOptions): Promise<void>;
@@ -39,6 +47,8 @@ export function daxurSpeech(options?: {
   command?: string[];
   timeoutMs?: number;
 }): AudioProvider;
+/** Use local Daxur Kokoro only. No speech service runs inside the recorder. */
+export function kokoroSpeech(options?: { voice?: string; command?: string[]; timeoutMs?: number }): AudioProvider;
 export interface DemoDefinition {
   run(context: DemoContext): Promise<void>;
   baseURL?: string;
@@ -152,11 +162,16 @@ export interface VideoSegment {
   /** Sequential multi-turn dialogue for this segment. Exclusive with `narration` and `audio`. */
   dialogue?: DialogueTurn[];
 }
-export interface Video {
+export interface Video<TLocator = Locator> {
   /** Run every declared segment once, in order. Always await this call. */
   segment(id: string, run: () => Promise<unknown>): Promise<void>;
+  /** Run a declared 1x segment with a tracking cue, through its narration hold. */
+  focus(id: string, locator: TLocator, options?: FocusOptions, run?: () => Promise<unknown>): Promise<void>;
+  /** Drag between visible centers or by a displacement from the source center. */
+  drag(source: TLocator, destination: TLocator | { offset: { x?: number; y?: number } },
+    options?: { beforeDrop?: () => Promise<unknown> }): Promise<void>;
   /** Glide to a visible main-frame control, verify its hit target, then press. */
-  click(locator: Locator): Promise<void>;
+  click(locator: TLocator): Promise<void>;
   /** Glide to a viewport point then press, e.g. a projected scene target. */
   clickAt(x: number, y: number): Promise<void>;
   moveTo(x: number, y: number): Promise<void>;
@@ -178,7 +193,7 @@ export interface VideoDefinition extends Omit<DemoDefinition, 'run' | 'seed'> {
   cursorDwellMs?: number;
   /** Default pause in ms between consecutive dialogue turns. Default 350. */
   turnPauseMs?: number;
-  /** Maximum source sample rate, 1–30. Default 15; capture may deliver fewer frames. */
+  /** Maximum source sample rate, 1–30. Default 24; capture may deliver fewer frames. */
   captureFps?: number;
   pointer?: { x: number; y: number };
   /** Optional Chromium launch settings for a game needing installed Chrome/WebGPU. Always headless. */
@@ -186,3 +201,41 @@ export interface VideoDefinition extends Omit<DemoDefinition, 'run' | 'seed'> {
 }
 /** Continuous browser-page capture, separate from screenshot reconstruction. */
 export function defineVideo(definition: VideoDefinition): VideoDefinition & { mode: 'continuous-browser-page' };
+
+// Host and recorder may resolve different Playwright releases. Infer callback
+// types from the page instead of comparing two entire, recursive Page APIs.
+type HostPage = Pick<Page, 'isClosed' | 'viewportSize' | 'mouse' | 'waitForTimeout' | 'url'> & {
+  locator(selector: string): Pick<Locator, 'boundingBox' | 'waitFor' | 'isEnabled' | 'scrollIntoViewIfNeeded'>;
+};
+
+/** Record a host-owned Chromium page. The caller owns navigation, authentication,
+ * timeouts, viewport and teardown. Use a dedicated demo test with deviceScaleFactor 1. */
+export function recordPage<P extends HostPage>(page: P,
+  recipe: Omit<VideoDefinition, 'ready' | 'run' | 'browser' | 'webServer' | 'baseURL' | 'actionTimeoutMs'> & {
+    ready?: (page: P) => Promise<unknown>;
+    run(context: { page: P; video: Video<ReturnType<P['locator']>>; signal: AbortSignal }): Promise<void>;
+  },
+  options?: {
+    out?: string;
+    /** Base for relative media paths. Defaults to the working directory. */
+    recipeDir?: string;
+    keepSource?: boolean;
+    fps?: number;
+    codec?: 'hevc' | 'h264';
+    narration?: 'off' | 'short' | 'long';
+    signal?: AbortSignal;
+    log?: (message: string) => void;
+  }
+): Promise<{
+  ok: true;
+  video: string;
+  runDir: string;
+  resultPath: string;
+  scenarioDir: string;
+  sourceRetained: boolean;
+  contactSheet: string;
+  durationSeconds: number;
+  mapping: string;
+  transcript: string;
+  reviewFrames: { id: string; frame: number; seconds: number; file: string }[];
+}>;

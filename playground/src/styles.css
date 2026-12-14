@@ -1,0 +1,607 @@
+html {
+  color-scheme: light dark;
+}
+body {
+  margin: 0;
+}
+
+#smu-examples {
+  --paper: light-dark(#f6f7f9, #15151b);
+  --surface: light-dark(#fff, #202128);
+  --ink: light-dark(#1b1d29, #f3f3fc);
+  --soft: light-dark(#666b7b, #b4b6c5);
+  --edge: light-dark(#e4e5eb, #363744);
+  --brand: light-dark(#5d47df, #ad9dff);
+  --wash: color-mix(in srgb, var(--brand) 9%, var(--surface));
+  --radius: 16px;
+  container-type: inline-size;
+  background: var(--paper);
+  color: var(--ink);
+  font:
+    14px/1.45 'Segoe UI',
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.015em;
+  min-height: 100dvh;
+  isolation: isolate;
+}
+#smu-examples * {
+  box-sizing: border-box;
+}
+#smu-examples [hidden] {
+  display: none !important;
+}
+#smu-examples :is(button, select) {
+  cursor: pointer;
+  min-width: 0;
+  border: 0;
+  border-radius: 9px;
+  background: none;
+  color: inherit;
+  font: inherit;
+  font-weight: 500;
+  padding: 8px 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  line-height: 1.4;
+}
+#smu-examples button:hover {
+  background: var(--wash);
+  color: var(--brand);
+}
+#smu-examples :focus-visible {
+  outline: 3px solid var(--brand);
+  outline-offset: 2px;
+}
+#smu-examples svg {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+}
+#smu-examples .bar,
+#smu-examples .row,
+#smu-examples .heading,
+#smu-examples .dock,
+#smu-examples .toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+#smu-examples .bar,
+#smu-examples .heading,
+#smu-examples .dock,
+#smu-examples .toolbar {
+  justify-content: space-between;
+}
+#smu-examples .bar {
+  padding: 16px 4%;
+  border-bottom: 1px solid var(--edge);
+  background: var(--surface);
+}
+#smu-examples .brand {
+  font-size: 17px;
+  font-weight: 650;
+  letter-spacing: -0.045em;
+}
+#smu-examples .glyph {
+  position: relative;
+  width: 30px;
+  height: 27px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  transform: skew(-16deg);
+  margin-left: 3px;
+}
+#smu-examples .glyph b {
+  width: 7px;
+  height: 23px;
+  background: var(--brand);
+  border-radius: 2px;
+}
+#smu-examples .glyph b:first-child {
+  opacity: 0.35;
+  height: 15px;
+}
+#smu-examples .glyph b:nth-child(2) {
+  opacity: 0.65;
+  height: 19px;
+}
+#smu-examples .switch {
+  display: flex;
+  align-items: center;
+  background: var(--paper);
+  padding: 4px;
+  border-radius: 12px;
+  gap: 2px;
+}
+#smu-examples .switch button {
+  font-size: 13px;
+  color: var(--soft);
+}
+#smu-examples .switch button[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 4px #1112251b;
+}
+#smu-examples main {
+  padding: 34px 4% 36px;
+  max-width: 1370px;
+  margin: auto;
+}
+#smu-examples .heading {
+  margin-bottom: 20px;
+}
+#smu-examples h1 {
+  font:
+    650 clamp(25px, 3.3cqw, 34px) / 1.2 'Segoe UI',
+    system-ui,
+    sans-serif;
+  letter-spacing: -0.045em;
+  margin: 0;
+  color: var(--ink);
+}
+#smu-examples .byline {
+  color: var(--soft);
+  font-size: 13px;
+  margin-top: 6px;
+}
+#smu-examples .sub {
+  font:
+    550 11px/1.5 ui-monospace,
+    Consolas,
+    monospace;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--soft);
+}
+#smu-examples .outline,
+#smu-examples select {
+  border: 1px solid var(--edge);
+  background: var(--surface);
+  font-size: 13px;
+}
+#smu-examples .panel {
+  background: var(--surface);
+  border-radius: var(--radius);
+  border: 1px solid var(--edge);
+  overflow: hidden;
+}
+#smu-examples .layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(232px, 27%);
+  gap: 16px;
+}
+#smu-examples .stage {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+#smu-examples .scene {
+  position: relative;
+  flex: 1;
+  min-height: clamp(360px, 42cqw, 560px);
+  background: #e5976f;
+  overflow: hidden;
+}
+#smu-examples canvas {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+#smu-examples .tracking {
+  --tracking: #a2ff8c;
+  --line: 3px;
+  position: absolute;
+  border: var(--line) solid var(--tracking);
+  pointer-events: none;
+}
+#smu-examples .tracking > span {
+  position: absolute;
+  left: calc(-1 * var(--line));
+  bottom: 100%;
+  white-space: nowrap;
+  background: var(--tracking);
+  color: #203324;
+  font: 600 15px/29px monospace;
+  padding-inline: 16px;
+}
+#smu-examples .relay {
+  position: absolute;
+  width: 2px;
+  transform: translateY(-100%);
+  background: #203324;
+  pointer-events: none;
+}
+#smu-examples .relay span {
+  position: absolute;
+  left: var(--shift);
+  transform: translateX(-50%);
+  border-radius: 6px;
+  background: #203324;
+  color: #a2ff8c;
+  font: 600 14px/30px monospace;
+  letter-spacing: 0.05em;
+  padding-inline: 13px;
+  white-space: nowrap;
+  text-transform: uppercase;
+}
+#smu-examples .relay::after {
+  content: '';
+  position: absolute;
+  bottom: 0;
+  left: 1px;
+  transform: translate(-50%, 50%);
+  width: 10px;
+  height: 10px;
+  background: #a2ff8c;
+  border: 2px solid #203324;
+  border-radius: 50%;
+}
+@container (max-width: 999px) {
+  #smu-examples .tracking {
+    --line: 2px;
+  }
+  #smu-examples .tracking > span,
+  #smu-examples .relay span {
+    font-size: 11px;
+    line-height: 19px;
+    padding-inline: 8px;
+  }
+}
+@container (max-width: 510px) {
+  #smu-examples .tracking > span {
+    padding-inline: 4px;
+    font-size: 10px;
+    /* Keep a wide tag from protruding into the gap around the relay. */
+    left: min(-2px, calc(100% - 52px));
+  }
+  #smu-examples [data-testid='scout-box'] > span {
+    left: auto;
+    right: calc(-1 * var(--line));
+  }
+}
+#smu-examples .dock {
+  padding: 12px 14px;
+  gap: 8px;
+  border-top: 1px solid var(--edge);
+}
+#smu-examples .check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  cursor: pointer;
+}
+#smu-examples input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--brand);
+  margin: 0;
+}
+#smu-examples .primary,
+#smu-examples .primary:hover {
+  background: var(--brand);
+  color: light-dark(#fff, #18142c);
+  font-size: 13px;
+  font-weight: 600;
+}
+#smu-examples .primary:hover {
+  filter: brightness(1.08);
+}
+#smu-examples aside {
+  padding: 18px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+#smu-examples aside .sub {
+  margin: 0 6px 9px;
+}
+#smu-examples .shot {
+  width: 100%;
+  justify-content: start;
+  text-align: left;
+  padding: 13px 9px;
+  gap: 10px;
+  font-size: 14px;
+}
+#smu-examples .shot[aria-pressed='true'],
+#smu-examples .ticket[aria-pressed='true'] {
+  background: var(--wash);
+  color: var(--brand);
+}
+#smu-examples .num {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  width: 26px;
+  height: 26px;
+  border: 1px solid var(--edge);
+  background: var(--surface);
+  border-radius: 50%;
+  font:
+    500 12px ui-monospace,
+    monospace;
+}
+#smu-examples .shot[aria-pressed='true'] .num {
+  background: var(--brand);
+  color: light-dark(white, #171331);
+  border-color: transparent;
+}
+#smu-examples .shot small {
+  font-size: 12px;
+  display: block;
+  color: var(--soft);
+  font-weight: 400;
+  margin-top: 3px;
+}
+#smu-examples .hint {
+  margin: auto 6px 0;
+  padding-top: 14px;
+  border-top: 1px solid var(--edge);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--soft);
+  font-size: 12px;
+}
+#smu-examples .recipe {
+  margin-top: 16px;
+  padding: 18px;
+  overflow-wrap: anywhere;
+}
+#smu-examples pre {
+  color: var(--ink);
+  font:
+    12px/1.65 ui-monospace,
+    Consolas,
+    monospace;
+  background: transparent;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  padding: 0;
+  margin: 12px 0 0;
+}
+#smu-examples .toolbar {
+  padding: 15px 18px;
+  border-bottom: 1px solid var(--edge);
+}
+#smu-examples .inbox {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+}
+#smu-examples .letters {
+  display: grid;
+  grid-template-columns: 37% 1fr;
+  flex: 1;
+}
+#smu-examples .queue {
+  border-right: 1px solid var(--edge);
+  padding: 8px;
+}
+#smu-examples .ticket {
+  display: block;
+  text-align: left;
+  width: 100%;
+  margin: 2px 0;
+  font-size: 13px;
+  padding: 11px;
+}
+#smu-examples .ticket span {
+  display: block;
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--soft);
+  margin-top: 4px;
+}
+#smu-examples .detail {
+  padding: 20px;
+  font-size: 14px;
+}
+#smu-examples .detail h2 {
+  color: var(--ink);
+  font:
+    600 19px/1.25 'Segoe UI',
+    system-ui,
+    sans-serif;
+  margin: 9px 0 16px;
+  letter-spacing: -0.03em;
+}
+#smu-examples .message {
+  margin: 12px 0 18px;
+  color: var(--soft);
+}
+#smu-examples .face {
+  background: var(--wash);
+  color: var(--brand);
+  border-radius: 50%;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  font-size: 12px;
+}
+#smu-examples .result {
+  font-size: 13px;
+  color: var(--brand);
+}
+@container (max-width:760px) {
+  #smu-examples .layout {
+    grid-template-columns: 1fr;
+  }
+  #smu-examples aside {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  #smu-examples aside .sub,
+  #smu-examples .hint {
+    grid-column: 1/-1;
+  }
+  #smu-examples .hint {
+    margin-top: 8px;
+  }
+  #smu-examples .scene {
+    min-height: clamp(265px, 60cqw, 430px);
+  }
+}
+@container (max-width:510px) {
+  #smu-examples .bar {
+    padding-block: 14px;
+  }
+  #smu-examples main {
+    padding-block: 18px;
+  }
+  #smu-examples .heading {
+    margin-bottom: 14px;
+  }
+  #smu-examples .shot {
+    font-size: 13px;
+    padding: 10px 5px;
+    gap: 6px;
+  }
+  #smu-examples .shot small {
+    display: none;
+  }
+  #smu-examples aside {
+    padding: 13px 8px;
+  }
+  #smu-examples .letters {
+    grid-template-columns: 1fr;
+  }
+  #smu-examples .queue {
+    border-right: 0;
+    border-bottom: 1px solid var(--edge);
+    display: flex;
+  }
+  #smu-examples .ticket {
+    font-size: 12px;
+    padding: 8px;
+  }
+  #smu-examples .ticket span {
+    display: none;
+  }
+  #smu-examples .dock {
+    padding: 10px;
+  }
+  #smu-examples .dock .switch {
+    width: 100%;
+  }
+  #smu-examples .dock button {
+    padding-inline: 7px;
+    flex: auto;
+  }
+  #smu-examples .detail {
+    padding: 14px;
+  }
+  #smu-examples .byline {
+    font-size: 12px;
+  }
+  #smu-examples .hud {
+    left: 9px;
+    top: 9px;
+  }
+}
+@media (pointer: coarse) {
+  #smu-examples :is(button, select, .check) {
+    min-height: 44px;
+  }
+}
+
+#smu-examples .switch a {
+  padding: 8px 16px;
+  text-decoration: none;
+  color: var(--soft);
+  font-weight: 500;
+  font-size: 14px;
+  border-radius: 9px;
+}
+#smu-examples .switch a[aria-current] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 4px #1112251b;
+}
+#smu-examples .scene {
+  background: radial-gradient(circle at 74% 16%, #fff4c7 0 6%, #ffefbd44 6.2% 8%, transparent 8.2%),
+    linear-gradient(#9f97cc, #ffc7a1 31%, #ffb378 50%);
+}
+#smu-examples .hud {
+  position: absolute;
+  top: 14px;
+  left: 14px;
+  max-width: 90%;
+  padding: 7px 12px;
+  background: #321d35ce;
+  border-radius: 7px;
+  color: white;
+  font: 12px/1.5 monospace;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  pointer-events: none;
+}
+#smu-examples.clean main {
+  min-height: 100dvh;
+  display: grid;
+  align-items: center;
+  padding-bottom: 110px;
+}
+#smu-examples.clean .layout {
+  display: block;
+}
+#smu-examples.clean .scene {
+  min-height: calc(100dvh - 230px);
+}
+#smu-examples.clean .inbox {
+  min-height: 60dvh;
+  font-size: 19px;
+}
+#smu-examples.clean .detail,
+#smu-examples.clean .toolbar {
+  padding: 30px;
+}
+#smu-examples.clean .detail h2 {
+  font-size: 26px;
+}
+#smu-examples.clean :is(.ticket, .detail, .byline, .result, .primary) {
+  font-size: 17px;
+}
+#smu-examples.clean .ticket {
+  padding: 18px;
+}
+#smu-examples.clean .ticket span {
+  font-size: 15px;
+}
+#smu-examples .inbox {
+  min-height: 365px;
+}
+#smu-examples .ticket {
+  overflow-wrap: anywhere;
+}
+#smu-examples .shot {
+  flex: 1;
+}
+@container (max-width:510px) {
+  #smu-examples .hud[data-testid='motion'] {
+    top: auto;
+    bottom: 5px;
+    padding: 3px 8px;
+    left: 5px;
+    font-size: 11px;
+  }
+  #smu-examples.clean .ticket {
+    font-size: 13px;
+    padding: 7px;
+  }
+  #smu-examples.clean .detail {
+    padding: 14px;
+  }
+  #smu-examples.clean .scene {
+    min-height: max(270px, calc(100dvh - 310px));
+  }
+}

@@ -1,5 +1,25 @@
 # Roadmap / Future Ideas
 
+## Video-first playground and adoption
+
+[Plan 017](plans/017_narration-focus.md) adds [focus cues and paced dragging](agent-cli.md#focus-and-drag) for dense 2D walkthroughs. The [flight example](../examples/flight.video.mjs) passed visual review. The next consumer check is a live Gantt recording.
+
+[Plan 016](plans/016_blind-agent-trials.md) tested the packaged workflow with six independent agents. Five retest videos passed provisional review. The [trial record](engineering-records/016_blind-agent-trials.md) covers the subsequent quiet-frame fix and the 0.4.0 local rehearsal. For an existing 2D Playwright suite, start with the [work agent prompt](../README.md#existing-playwright-tests). A workplace pilot remains open.
+
+[Plan 015](plans/015_reactive-rover.md) compares [live crossings](../demos/live.video.mjs) with no route information available to the camera. A braking truck triggers a move after one second. Another passing truck delays the return.
+
+[Plan 014](plans/014_preferred-rover.md) brings the shared preferred camera to the [rover](../playground/README.md). Auto moves around the rocks, tolerates subsecond truck crossings and returns to its 20° side view after two clear seconds when the forecast leaves room for the next move. [Clustered traffic tests](../playground/check-traffic.mjs) exercise closely spaced passes and longer gaps.
+
+[Plan 013](plans/013_moving-obstacles.md) adds [crossing traffic](../demos/traffic.video.mjs). The host supplies predicted motion and framing scores to DemoKit. The camera holds through a brief pass and lifts before sustained cover.
+
+[Plan 012](plans/012_automatic-rover-camera.md) adds an optional [rock pass](../demos/occlusion.video.mjs) and Auto mode. DemoKit checks sight lines in the rover and Operation Moon Boop. The recorder waits for clear views through the game API.
+
+[Plan 011](plans/011_shared-game-cameras.md) shares camera interpolation and projected bounds with Operation Moon Boop through the public Triangular DemoKit entry. The recorder has no engine dependency.
+
+[Plan 010](plans/010_cinematic-rover.md) adds camera glides, convoy tracking and an arrival annotation to the [rover recipe](../demos/rover.video.mjs). The playground owns the 3D framing and reports scene state for Playwright.
+
+[Plan 009](plans/009_video-first-playground.md) supersedes the replay application workflow. Use the installed CLI for recordings and the [local examples](../playground/README.md) for development. Use [recordPage](agent-cli.md#existing-playwright-tests) for a Chromium page prepared by a host fixture. The Daxur UI theme-picker pilot verified a separate Playwright Test demo, shared assertions and MP4 attachments. Further priorities include more input gestures and verification in a workplace project with synthetic data. The historical replay notes below describe retired components.
+
 ## Curated video treatments and daily development stories — planned
 
 [Plan 006](plans/006_curated-video-templates.md) curates vertical shorts, desktop showcases and matched comparisons on the existing recipe workflow. Start with two treatments of one real scenario. A later fixture-driven exploration covers narrated development-day stories from cross-provider session and Git evidence supplied by Æ, including parallel work, handovers and honestly labelled usage coverage. No recap adapter or template implementation exists yet.
@@ -17,6 +37,10 @@ Version 0.2.1 defaults the installed CLI to HEVC/hvc1 with AAC after the owner's
 The packaged `@daxur-studios/stop-motion-ui` CLI provides `doctor`, `run`, `capture` and `render`, a Playwright recipe API, supplied/external cached narration, isolated artifact folders and a bundled renderer that needs no manually started replay app. Local tarball use and the real `@daxur-studios/ui` pilot are tracked in [Plan 003](plans/003_agent-video-demo-workflow.md). Read [the installed CLI guide](agent-cli.md). Codex phone playback is user-confirmed. The `daxurSpeech()` adapter now uses the supported Gemini speech command; credentials and provider caching stay in Daxur. Human listening acceptance and a full remote coding rehearsal remain open.
 
 See also: [`docs/agent-maintainability.md`](./agent-maintainability.md) — what it takes for an AI agent to verify its own changes to this codebase without a human checking screenshots, what's missing today, and concrete next steps.
+
+## Historical export and replay notes
+
+The original player, alternate renderers and in-app TTS controls described below have retired. See [the CLI guide](agent-cli.md) for current commands.
 
 ## Feature: Headless video export — ✅ Done (now two pipelines — see ADR-012)
 

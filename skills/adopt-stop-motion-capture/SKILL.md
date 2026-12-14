@@ -1,23 +1,55 @@
 ---
 name: adopt-stop-motion-capture
-description: Generate MP4 UI or game walkthroughs and compact captioned GIFs using the installed Stop Motion UI CLI and Playwright recipes.
+description: Record an existing Playwright Test workflow with recordPage, create standalone MP4 walkthroughs of web apps or games, or export compact captioned GIFs with Stop Motion UI.
 ---
 
 # Stop Motion UI demos
 
-Use the installed `@daxur-studios/stop-motion-ui` dev dependency from the host repo. Read [the CLI and recipe guide](../../docs/agent-cli.md) for the API, narration contract and lifecycle details. Start from [the packaged example](../../examples/save-project.demo.mjs) when authoring a new recipe.
+Read the host instructions and [setup](../../docs/agent-cli.md#setup). From the host project, locate the approved package with `node -p "require.resolve('@daxur-studios/stop-motion-ui')"`. Adjust the paths below for hoisting. If the package is missing or doctor fails, report the cause and follow the host's setup policy. Avoid `npx` fallback and global copies.
 
-1. Read the host repo instructions and identify its app start command, demo URL and readiness signals.
-2. Run `npx --no-install stop-motion-ui doctor --json` for MP4, or add `--format gif` for a GIF capture. Install missing Chromium with `npx playwright install chromium`. MP4 also needs ffmpeg and ffprobe.
-3. Choose `defineDemo` for reconstructed screenshot walkthroughs, or `defineVideo` for continuous games/animation. Use ordinary Playwright locators and application readiness signals. For screenshot mode, start with `demo.capture` and give each step a stable unique ID. For continuous mode, read [the continuous guide](../../docs/agent-cli.md#continuous-games-and-animation) and start from [its example](../../examples/continuous.demo.mjs): predeclare ordered segments and prepare/navigate the app in `ready(page)`. Keep recipes and narration text in the host repo.
-4. For MP4, run `npx --no-install stop-motion-ui run demos/example.demo.mjs --out artifacts/videos/example --json`. For GIF, use `--format gif --out artifacts/gifs/example`. Keep `artifacts/` gitignored. The tool manages rendering locally.
-5. Inspect `result.json` and the exported media. For MP4, also check the contact sheet and relevant full frames. Distinguish functional assertions, visual observations and audio checks. Report playback limitations accurately.
+Use a permitted app URL and synthetic data. Keep sign-in outside capture. Start a rehearsal with `narration: 'off'` or CLI `--narration off`. Follow host requirements for final narration. Check what may be attached, uploaded or sent to speech providers.
+
+## Existing Playwright tests
+
+1. Run the original test in the host's Chromium project. Check MP4 support with `node ./node_modules/@daxur-studios/stop-motion-ui/bin/stop-motion-ui.mjs doctor --host-page --json`. Verify `toolVersion`, `ok: true` and `recordPage` in `features`. This check skips the browser. See [rehearsal and older versions](../../docs/agent-cli.md#existing-playwright-tests).
+2. Import `recordPage` from `@daxur-studios/stop-motion-ui` in an [opt-in demo](../../examples/playwright/save.demo.ts). Preserve host fixtures, assertions, timeouts and cleanup. Set an even fixed viewport and device scale 1 for the demo. Inject `target => video.click(target)` into [shared actions](../../examples/playwright/save.ts).
+3. Use a separate Chromium config. Check both configs with `--list` to ensure ordinary discovery is unchanged. Run the demo with the host Playwright runner. Never pass a test file to CLI `doctor` or `run`.
+
+## Standalone app or game
+
+Use this route only when a fresh page is appropriate. Adapt [defineVideo](../../examples/continuous.demo.mjs) and [fixture-server.mjs](../../examples/fixture-server.mjs) in `demos/`. Prepare state in `ready(page)`. Both commands import code. Review the recipe first, substitute its path and require a successful doctor result before recording.
+
+```sh
+node ./node_modules/@daxur-studios/stop-motion-ui/bin/stop-motion-ui.mjs doctor demos/continuous.demo.mjs --json
+node ./node_modules/@daxur-studios/stop-motion-ui/bin/stop-motion-ui.mjs run demos/continuous.demo.mjs --out artifacts/videos/example --json
+```
+
+## Capture and review
+
+For either video path, keep artifacts ignored and use paced input.
+
+For dense screens, check doctor features for `video.focus` and `video.drag`. Declare one thought per segment at default speed. Use `focus` instead of `segment` for a named subject. It follows a visible locator through the speech hold. For example, given visible card and lane locators and three declared IDs in order,
+
+```js
+await video.focus('from', card, { label: 'Open ticket' });
+await video.focus('to', lane, { label: 'In review' });
+await video.segment('move', () => video.drag(card, lane));
+```
+
+Assert the result and cue it wherever it appears. See [empty destinations and dialog clicks](../../docs/agent-cli.md#focus-and-drag) and the [working example](../../examples/flight.video.mjs). For stills, use `demo.focus(card, { id: 'from', label: 'Open ticket' })` if available. Switch to a supported continuous build for visible dragging.
+
+- **Before scripting**, check control roles and observe changing state before, during and after the action in a trace or safe rehearsal. Base waits on values the app actually reports. Pass data to `page.waitForFunction` and put the comparison inside its browser callback.
+- **Plan the segments in order.** For a fleeting event, register a listener or start the wait before triggering it. Speech can extend the triggering segment past the event. Keep that segment short and narrate the outcome once confirmed. Assert the expected final value before holding the result.
+- **Review the MP4.** Check `result.json` and the contact sheet for errors and private details. Continuous `reviewFrames` samples only once per segment. Play or extract frames across transitions, midway through the final hold and just before the end. Verify the speed badge appears during acceleration and clears on return to 1×. Check the result and caption are current and fully visible. Revisit speech longer than five seconds without a clear visual reference.
+- **Hand off the tested command** with its directory and required environment variable names. Omit secrets. If a PowerShell wrapper requires a separator, quote `'--'` once before the child command. Only repeat a run when safe and authorized. Say what you verified, what you sampled and what still needs human review.
+
+For **reconstructed screenshots**, use [defineDemo](../../examples/save-project.demo.mjs), start with `demo.capture` and give each step a unique ID. For GIF, add `--format gif` to doctor and run, using `--out artifacts/gifs/example`.
 
 For a **compact GIF**, use `defineDemo` and put `gif: { caption: 'Deploying v2.8.0', holdMs: 2500 }` on each screenshot step you want to include. The hold is independent of the time the app takes to reach its next state. Instant cursor jumps are the default. Use `--gif-cursor-frames 3` when the pointer motion helps explain an action. The GIF is silent, and a retained scenario can be exported again with `render <scenario-dir> --format gif`. In Codex, embed the GIF with `![Demo GIF](<absolute-path-to-demo.gif>)`. See [Compact GIFs](../../docs/agent-cli.md#compact-gifs) for defaults and a command example.
 
-In **Codex desktop/remote chat**, put `![Demo video](<absolute-path-to-demo.mp4>)` in the response, replacing the placeholder with the actual absolute file path (Windows: forward slashes). Keep the leading `!`; a plain link/path is only a fallback. The user confirmed phone playback of the pilot's H.264/AAC MP4 on 2026-11-05. No public host, separate upload call or replay app was used. In **Claude Code**, use its available `SendUserFile` tool with absolute `files`, `display: "render"`, `status: "normal"` and a caption. Antigravity is untested. See [delivery details](../../docs/agent-cli.md#discovery-and-delivery). Sharing alone does not require loading video into model context or establish content acceptance.
+In **Codex desktop/remote chat**, put `![Demo video](<absolute-path-to-demo.mp4>)` in the response, replacing the placeholder with the actual absolute file path (Windows: forward slashes). Keep the leading `!`; a plain link/path is only a fallback. The user confirmed phone playback of the pilot's H.264/AAC MP4 on 2026-11-05. No public host, separate upload call or replay app was used. In **Claude Code**, use its available `SendUserFile` tool with absolute `files`, `display: "render"`, `status: "normal"` and a caption. Check playback on the receiving client. See [delivery details](../../docs/agent-cli.md#discovery-and-delivery). Sharing alone does not require loading video into model context or establish content acceptance.
 
-For speech, import `daxurSpeech` from the package and set `audioProvider: daxurSpeech({ voice: 'Fola' })` when the configured Daxur CLI is installed on PATH. Author narration on steps, without `audio` paths. The helper uses the supported `daxur generate gemini-speech` command; credentials and provider caching stay in Daxur. Keep each step within 2000 characters; changing text/voice/model invalidates local audio caching. See the guide for custom commands/model/timeouts. Supplied step `audio` paths remain supported and take priority. Select `--narration off` explicitly for a silent demo; it makes no speech calls. Missing requested speech is an error to fix or report. Use `capture` or continuous `run --keep-source` to retain intermediate inputs for rerendering without running the app again. Successful continuous `run` removes source frames by default; failed jobs can retain diagnostics.
+For speech, follow the host’s provider choice. Use `audioProvider: kokoroSpeech()` for local Daxur Kokoro. Only use the hosted `daxurSpeech()` adapter when authorized. Author narration on steps, without `audio` paths. The hosted adapter uses the supported `daxur generate gemini-speech` command; credentials and provider caching stay in Daxur. Keep each step within 2000 characters; changing text/voice/model invalidates local audio caching. See the guide for custom commands/model/timeouts. Supplied step `audio` paths remain supported and take priority. Select `--narration off` explicitly for a silent demo; it makes no speech calls. Missing requested speech is an error to fix or report. Use `capture` or continuous `run --keep-source` to retain intermediate inputs for rerendering without running the app again. Successful continuous `run` removes source frames by default; failed jobs can retain diagnostics.
 
 Each run has an isolated output folder, so retries preserve earlier evidence and authored text. On failure, read the reported stage/step, `run.log` and any `scenario/failure.png` before retrying. Correct the actual failure; do not replace readiness conditions with guessed sleeps.
 

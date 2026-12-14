@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" href="data:,">
+<title>Rover camera · Crossing traffic</title>
+<style>
+  * { box-sizing: border-box }
+  body { background: #f5f6fa; color: #202238; font: 18px/1.35 "Segoe UI", sans-serif; margin: 0; padding: 26px 32px }
+  header, section, footer, main { display: flex; align-items: center; justify-content: space-between; gap: 20px }
+  header { margin-bottom: 22px }
+  h1, h2 { margin: 0; font-weight: 650; letter-spacing: -.03em }
+  h1 { font-size: 32px }
+  h2 { font-size: 23px }
+  small { color: #6151c8; font: bold 15px Consolas, monospace; letter-spacing: .09em }
+  button { font: 600 18px "Segoe UI", sans-serif; border: 0; color: white; background: #5d47df; border-radius: 12px; width: 185px; padding: 14px; cursor: pointer }
+  button:disabled { color: #493bb4; background: #e7e4fb; cursor: default }
+  article { flex: 1; min-width: 0; border: 1px solid #dedfe9; background: white; border-radius: 18px; overflow: hidden }
+  section, footer { padding: 16px 20px }
+  output { font: bold 19px Consolas, monospace; color: #176551 }
+  .scene { position: relative; aspect-ratio: 1.45; overflow: hidden;
+    background: radial-gradient(circle at 74% 16%, #fff4c7 0 6%, #ffefbd44 6.2% 8%, transparent 8.2%), linear-gradient(#9f97cc, #ffc7a1 31%, #ffb378 50%) }
+  canvas { display: block; width: 100%; height: 100% }
+  .tracking { position: absolute; border: 2px solid #a2ff8c; pointer-events: none }
+  .tracking span { position: absolute; left: -2px; bottom: 100%; white-space: nowrap; font: bold 13px/22px Consolas, monospace; padding-inline: 10px; background: #a2ff8c; color: #203324 }
+  footer { justify-content: flex-start; color: #696d81; height: 68px }
+  strong { font-weight: 600; color: #262842; white-space: nowrap }
+  .sight { margin-left: auto; font: 600 16px "Segoe UI", sans-serif; color: #176551 }
+  .sight[data-covered] { color: #ab4719 }
+  .progress { height: 5px; background: #eeeff5 }
+  .progress div { background: #6751e0; height: 100%; width: 0 }
+</style>
+<header>
+  <div><small></small><h1></h1></div>
+  <button disabled>Start drive</button>
+</header>
+<main></main>
+<template>
+  <article>
+    <section><h2></h2><output></output></section>
+    <div class="scene">
+      <canvas></canvas>
+      <div class="tracking" hidden><span>ROVER 01</span></div>
+      <div class="tracking" hidden><span>SCOUT</span></div>
+      <div data-testid="relay"></div>
+    </div>
+    <div class="progress"><div></div></div>
+    <footer>Camera path <strong></strong></footer>
+  </article>
+</template>
+<script type="module">
+  import { mount, crossings, liveCrossings, lengthM, speedMps } from './rover.js';
+
+  const live = new URLSearchParams(location.search).has('live');
+  const pairs = live ? [
+    ['What if a truck stops?', ['Keeps moving', liveCrossings.pass], ['Brakes and stops', liveCrossings.brake]],
+    ['What if another truck follows?', ['One truck', liveCrossings.brake], ['Two trucks', liveCrossings.repeat]],
+  ] : [
+    ['When should the camera move?', ['Trucks spaced apart', crossings.brief], ['Trucks close together', crossings.continuous]],
+    ['When is it safe to return?', ['Short gap', crossings.shortGap], ['Long gap', crossings.longGap]],
+  ];
+  const main = document.querySelector('main');
+  const button = document.querySelector('button');
+  const names = { side: 'Side', quarter: 'Turn', bend: 'Raised', lift: 'Lift', trail: 'Trail' };
+  let pair = 0, panels = [];
+
+  function panel([title, crossing]) {
+    const root = document.querySelector('template').content.firstElementChild.cloneNode(true);
+    root.querySelector('h2').textContent = title;
+    const output = root.querySelector('output');
+    const path = root.querySelector('strong');
+    const sight = document.createElement('span');
+    sight.className = 'sight';
+    if (live) root.querySelector('footer').append(sight);
+    const progress = root.querySelector('.progress div');
+    main.append(root);
+    const log = { shots: [], changes: [], dips: 0, maxElevation: 0, clipped: false };
+    const game = mount(root.querySelector('canvas'), {
+      angle() {}, motion() {}, select() {},
+      rendered(state) {
+        const time = state.distance / speedMps;
+        if (state.angle !== log.shots.at(-1)) {
+          log.shots.push(state.angle);
+          log.changes.push(time);
+          path.textContent = log.shots.map(shot => names[shot] ?? shot).join('  →  ');
+        }
+        if (!state.clear && log.clear) {
+          log.dips++;
+          log.blockedAt = time;
+        }
+        if (state.clear && log.clear === false) log.recoveredAt = time;
+        if (live) {
+          const side = state.angle !== 'side' && state.sideClear !== undefined;
+          const clear = side ? state.sideClear : state.clear;
+          const text = (side ? 'Side ' : '') + (clear ? 'clear' : 'blocked');
+          if (sight.textContent !== text) {
+            sight.textContent = text;
+            sight.toggleAttribute('data-covered', !clear);
+          }
+          if (side && !clear) log.lastSideBlock = time;
+        }
+        log.clear = state.clear;
+        log.maxElevation = Math.max(log.maxElevation, state.elevation);
+        log.clipped ||= !state.inside;
+        log.finished = state.arrived && !state.transitioning;
+        log.distance = state.distance;
+        progress.style.width = (100 * state.distance / lengthM) + '%';
+        const angle = state.transitioning ? 'Gliding' : names[state.angle];
+        const label = angle + ' · ' + Math.round(state.elevation) + '°';
+        if (output.textContent !== label) output.textContent = label;
+      },
+    }, { target: {}, crossing, live });
+    game.set('auto', true, false, true);
+    return { game, log };
+  }
+
+  function load() {
+    for (const { game } of panels) game.dispose();
+    main.replaceChildren();
+    const [heading, ...routes] = pairs[pair];
+    document.querySelector('small').textContent = (live ? 'LIVE CAMERA' : 'AUTO CAMERA') + '   /   0' + (pair + 1) + ' OF 02';
+    document.querySelector('h1').textContent = heading;
+    panels = routes.map(panel);
+  }
+
+  window.comparison = () => ({ pair, panels: panels.map(p => p.log) });
+  load();
+  button.disabled = false;
+  button.onclick = () => {
+    button.disabled = true;
+    if (panels.every(p => p.log.finished)) {
+      pair = (pair + 1) % pairs.length;
+      load();
+    }
+    button.textContent = 'Driving…';
+    requestAnimationFrame(start => {
+      for (const { game } of panels) game.drive(start);
+      function check() {
+        if (!panels.every(p => p.log.finished)) return requestAnimationFrame(check);
+        button.textContent = pair ? 'Replay' : live ? 'Add a truck' : 'Compare gaps';
+        button.disabled = false;
+      }
+      check();
+    });
+  };
+</script>
+</html>

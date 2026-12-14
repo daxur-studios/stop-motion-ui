@@ -2,13 +2,17 @@
 
 ## Project overview
 
-Stop Motion UI turns UI walkthroughs into event-timed screenshots, animated cursor motion, optional narration and MP4 exports. The maintained replay player is in `replay-app/`; `replay/` is a deprecated no-build-step fallback. Capture code lives under `capture/`, shared capture and manifest types under `shared/`, and the root command dispatcher is `scripts/cli.mjs`.
+Stop Motion UI records Playwright walkthroughs of web apps and games as MP4s. Use `defineVideo` for continuous footage. `defineDemo` reconstructs screenshots for MP4 or GIF. The replay apps, source exporters, settings page and local speech server have retired. Use supplied audio or external CLI providers. Keep existing local credentials and historical scenario assets private.
 
-The installed agent CLI is `bin/stop-motion-ui.mjs`, backed by `lib/`. Build the distributable with `npm run build:package`; `npm pack` runs this automatically. It bundles the maintained renderer and capture session into `dist/` and ships the adoption skill. Read `docs/agent-cli.md` for this workflow. The source-only dispatcher remains separate for prototype maintenance.
+Start with `README.md` and `docs/agent-cli.md`. The public CLI is `bin/stop-motion-ui.mjs` backed by `lib/`. Run `npm run build:package` before CLI checks. It bundles the shared capture session and a private screenshot export canvas from `renderer/`. The Angular playground and its local engine assets stay out of the package. `npm pack` also runs the package build.
 
-`defineDemo` reconstructs screenshot walkthroughs; `defineVideo` records continuous browser-page footage using declared segments and paced real input. Both use the installed CLI. Keep narration preparation outside continuous capture and accelerate footage explicitly, with its pointer parked and a visible speed badge. Neither mode records desktop or game audio; continuous mode mixes supplied/generated narration. See Plan 005 for extraction and consumer evidence.
+Use `npm run dev` for the interactive playground or `npm run build:playground` before the unattended examples. See `playground/README.md`. Record `/capture/inbox` and `/capture/rover` without the playground navigation. Recipes in `demos/` use the public package import. The CLI owns its page. Share ordinary Playwright actions and assert the resulting app state. Keep game controls and projection in the game, separate from recorder logic.
 
-Start with `README.md`, then read the relevant ADR and section of `docs/roadmap.md`. For capture work, also read the relevant `RUNBOOK.md` and `docs/demo-readiness-checklist.md`. Keep existing local changes intact.
+Keep narration preparation outside continuous capture and accelerate footage explicitly, with its pointer parked and a visible speed badge. Neither mode records desktop or game audio; continuous mode mixes supplied/generated narration. See Plan 005 for extraction and consumer evidence.
+
+For a host test using `recordPage`, preserve the host's page, authentication, timeout settings and teardown. See [Existing Playwright tests](docs/agent-cli.md#existing-playwright-tests).
+
+Read the relevant ADR and section of `docs/roadmap.md`. For capture work, also read the relevant `RUNBOOK.md` and `docs/demo-readiness-checklist.md`. Keep existing local changes intact.
 
 ## Plans and Engineering Records
 

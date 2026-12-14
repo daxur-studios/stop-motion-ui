@@ -1,54 +1,111 @@
 # Agent video demos
 
-Install `@daxur-studios/stop-motion-ui` as a dev dependency in each consuming repo. The package is currently private, distributed through local tarballs. Use Node 22.18+ and install Chromium once with `npx playwright install chromium` to capture a recipe. MP4 also requires ffmpeg and ffprobe. `FFMPEG_PATH` and `FFPROBE_PATH` override binary discovery.
+For an existing Playwright suite, start with [setup](#setup) and [record the host page](#existing-playwright-tests). For an independent browser session, use a [standalone recipe](#standalone-commands).
 
-In this checkout, create `ignore/packages`, then run `npm pack --pack-destination ignore/packages`. In a consumer, run `npm install --save-dev <archive-path>`. The tarball includes the built renderer, capture helpers, CLI, examples and skill; consumers need no Angular dependency or source checkout.
+## Setup
+
+Use Node 22.18+, Chromium matching the Playwright runner, FFmpeg and FFprobe. `FFMPEG_PATH` and `FFPROBE_PATH` override binary discovery. Follow the host's approval process for missing tools, dependencies and data access.
+
+From the consuming project, check `node -p "require.resolve('@daxur-studios/stop-motion-ui')"`. If absent, use the host's package manager to add the approved version as a dev dependency. For an approved local build, run `npm pack` in the source checkout and `npm install --save-dev "/path/to/package.tgz"` in the consumer. Keep the archive accessible for reinstalls. A machine-local path in a shared lockfile will fail on another machine. Prefer the approved registry version for a shared project.
+
+The resolved file ends in `lib/index.mjs`. Its parent package contains `bin/`, `skills/`, `docs/` and `examples/`. The commands below assume a direct local installation. If the package is hoisted, substitute its actual package directory and quote paths containing spaces. Keep the working directory at the host project. Direct Node commands avoid package lookups by `npx`. If resolution fails, report the missing package or use the host's approved setup. Never substitute the unscoped package.
+
+## Standalone commands
+
+After copying the [recipe and fixture](#authoring), use `doctor` and then `run` for an MP4. The last two commands show the alternative two-stage workflow. Replace `run-ABC/scenario` with the scenario path returned by `capture`.
 
 ```sh
-npx --no-install stop-motion-ui doctor --json
-npx --no-install stop-motion-ui run demos/save.demo.mjs --out artifacts/videos/save-project --json
-npx --no-install stop-motion-ui capture demos/save.demo.ts --out artifacts/videos/save-project --json
-npx --no-install stop-motion-ui render artifacts/videos/save-project/run-ABC/scenario --out artifacts/videos/save-project/revised.mp4 --json
+node ./node_modules/@daxur-studios/stop-motion-ui/bin/stop-motion-ui.mjs doctor demos/continuous.demo.mjs --json
+node ./node_modules/@daxur-studios/stop-motion-ui/bin/stop-motion-ui.mjs run demos/continuous.demo.mjs --out artifacts/videos/save-project --json
+node ./node_modules/@daxur-studios/stop-motion-ui/bin/stop-motion-ui.mjs capture demos/continuous.demo.mjs --out artifacts/videos/save-project --json
+node ./node_modules/@daxur-studios/stop-motion-ui/bin/stop-motion-ui.mjs render artifacts/videos/save-project/run-ABC/scenario --out artifacts/videos/save-project/revised.mp4 --json
 ```
 
 `run` captures and renders; `capture` retains a scenario; `render` needs only that scenario. Put new outputs under gitignored `artifacts/videos/<topic>/` in the consuming repository; without `--out`, the CLI defaults to `artifacts/videos/stop-motion/`. Each invocation creates an isolated `run-*` folder beneath `--out`, preserving earlier evidence and authored inputs. These files do not automatically expire. For render only, `--out <new.mp4>` also copies the video to that exact path and refuses overwrite. JSON results identify artifacts and diagnostics. Failed jobs retain `result.json`, `run.log` and any captured `scenario/failure.png`.
 
-The installed CLI defaults to compact HEVC/H.265 video (CRF 28, `hvc1`) with AAC narration. Use `--codec h264` for H.264 compatibility output (CRF 23). These settings are applied at the final encode; no separate Daxur compression command or extra lossy pass is needed. The owner confirmed HEVC playback in this Codex chat on their phone on 2026-11-06. Older source exporters also default to HEVC. `--fps` defaults to 30. Exports are limited to 120 seconds, 3600 frames and 512 MiB of temporary frame data. `--timeout-ms` bounds the job (default ten minutes). Cancellation closes owned browser/app processes; a deliberately reused app remains running. A successful continuous `run` removes its captured JPEG frames by default; use `--keep-source` to retain them for rerendering. `capture` retains its scenario, and failed jobs may retain diagnostic source frames. Temporary rendered frames are removed. Delete old run folders when no longer needed.
+The installed CLI defaults to compact HEVC/H.265 video (CRF 28, `hvc1`) with AAC narration. Use `--codec h264` for H.264 compatibility output (CRF 23). These settings are applied at the final encode; no separate Daxur compression command or extra lossy pass is needed. The owner confirmed HEVC playback in this Codex chat on their phone on 2026-11-06. `--fps` defaults to 30. Exports are limited to 120 seconds, 3600 frames and 512 MiB of temporary frame data. `--timeout-ms` bounds the job (default ten minutes). Cancellation closes owned browser/app processes; a deliberately reused app remains running. A successful continuous `run` removes its captured JPEG frames by default; use `--keep-source` to retain them for rerendering. `capture` retains its scenario, and failed jobs may retain diagnostic source frames. Temporary rendered frames are removed. Delete old run folders when no longer needed.
 
 ## Authoring
 
-Copy [the example](../examples/save-project.demo.mjs) and [its fixture server](../examples/fixture-server.mjs) into a scratch repo to try the full loop. `.mjs` and `.ts` recipes default-export `defineDemo` imported from the package. The passed `page` is an ordinary Playwright Page; normal locators/assertions work.
+Start with continuous recording. Copy [the working example](../examples/continuous.demo.mjs) and [fixture server](../examples/fixture-server.mjs) into `demos/` or point a recipe at your own app. Run commands from the host root. Only load trusted code. The optional doctor recipe argument imports the module to read browser settings. Doctor checks the selected video encoder and returns version, features and defaults. It does not start your app or test speech.
+
+The CLI creates a fresh page. Existing Playwright Test projects, fixtures and authentication do not transfer automatically. Extract reusable functions that accept a page and a click callback. Let tests call the locator normally. Pass `target => video.click(target)` from a demo. Keep business assertions in both flows and confirm the changed state before the next segment. Use synthetic data, prepare logins before capture, and check output files and failure diagnostics for private information.
+
+After continuous export, `result.json.reviewFrames` lists a decoded, full-resolution midpoint JPEG for each output segment with its ID, zero-based frame and output time in seconds. The contact sheet labels these frames. Check fast events separately. A midpoint alone cannot confirm an entire transition, audio or framing throughout a shot.
 
 `webServer.command` is an argument array executed without a shell in the caller's working directory. On Windows use `process.execPath` plus a JS entrypoint rather than a `.cmd` file. `webServer.url` is the HTTP readiness check; `baseURL` controls relative page URLs. Explicitly set `reuseExistingServer: true` to use an already-running app. Step `ready` callbacks should assert the resulting app state before capture.
 
-Each `demo.capture`, `click`, `circle`, `scrollTo` or `waitFor` step needs a unique `id` containing letters, digits, `_` or `-`. Start with a `capture` to establish the initial frame. `click` captures after its optional `ready` callback and records scrolling if it must bring the target into view. `scrollTo` samples six controlled positions. `waitFor(callback, options)` captures endpoints around a real readiness condition; it does not continuously record the wait. Screenshots settle finite CSS animations and disable infinite ones. Use direct recording to assess continuous gameplay/animation; these reconstructed demos do not establish performance or motion fidelity.
+## Existing Playwright tests
 
-The MP4 renderer connects cursor moves and circles at their displayed endpoints. Waits and animated scrolls add a visible approach if their requested pointer position differs. Await the `demo` helper and use `ready` for application state. Use `defineVideo` below for continuous motion and paced input.
+Run the original test first in the host's Chromium project with safe, synthetic records. If Playwright already prepares the page, keep its login, mocks, assertions and teardown. The Playwright runner loads test files. CLI `doctor <file>` and `run <file>` load standalone recipes.
 
-## Compact GIFs
-
-Use `defineDemo` for a silent, looping GIF. Mark the screenshots you want with `gif: { caption, holdMs }` on their steps. For a deployment, capture the live version, the deploying state and the final version. Wait for those states through the app's readiness signals. Each `holdMs` controls how long readers see that step, independent of the real deployment time.
+From the host project run
 
 ```sh
-npx --no-install stop-motion-ui doctor --format gif --json
-npx --no-install stop-motion-ui run demos/deployment.demo.mjs --format gif --out artifacts/gifs/deployment --json
-npx --no-install stop-motion-ui render <scenario-dir> --format gif --gif-cursor-frames 3 --json
+node ./node_modules/@daxur-studios/stop-motion-ui/bin/stop-motion-ui.mjs doctor --host-page --json
 ```
 
-When any step has a `gif` setting, only those marked steps appear. Use `gif: {}` to include a step with defaults. A retained scenario without GIF settings uses all events with screenshots. Captions appear below the screenshot and default to the step's narration text when available. Set `caption: ''` for a blank caption. Holds default to 1500 ms and accept multiples of 10 from 20 to 60000 ms.
+Check `toolVersion`, `ok: true` and `recordPage` in `features`. This checks FFmpeg, FFprobe and the selected MP4 encoder. The host supplies Chromium, so `browser.checked` is false. If only HEVC is missing, try the same check with `--codec h264` and set `codec: 'h264'` in the recording options. Verify both the host test and the recording, particularly when the host and recorder resolve different Playwright versions.
 
-The cursor jumps by default. `--gif-cursor-frames 3` adds three intermediate frames within each outgoing hold that has time for them. The loop duration stays fixed. Scrolls, waits and circles contribute their final screenshots. GIF runs use Sharp, the package's existing image dependency, and skip speech generation. Rendering a retained GIF scenario needs neither Chromium nor ffmpeg. `result.json` includes the GIF path, dimensions, frame count, duration and byte size.
+If an older CLI rejects the flag, use `doctor --json` for feature discovery. It may exit with an error for a missing standalone Chromium. That browser is unnecessary for `recordPage` if the host Chromium test passes and the MP4 checks succeed. Report other failures or missing features. Older builds can share actions with a CLI recipe only when a new page is suitable.
+
+### Rehearse in a host that has Playwright Test
+
+Copy the installed [playwright folder](../examples/playwright/) into `demos/playwright/` and [fixture-server.mjs](../examples/fixture-server.mjs) into `demos/`. Use an empty destination. Leave `DEMO_SPEECH` unset for a silent rehearsal. From the host root use the host's Playwright Test runner. For a direct local installation run
+
+```sh
+node ./node_modules/@playwright/test/cli.js test --config demos/playwright/playwright.demo.config.ts --list
+node ./node_modules/@playwright/test/cli.js test --config demos/playwright/playwright.demo.config.ts
+```
+
+The separate [config](../examples/playwright/playwright.demo.config.ts) starts a local fixture on port 4237. It runs the [ordinary check](../examples/playwright/save.check.ts) and the [demo test](../examples/playwright/save.demo.ts) in Chromium. Both use the [same save action and assertion](../examples/playwright/save.ts). The demo attaches the MP4 to the test and prints the path to `result.json` under `artifacts/videos/save/`. This rehearsal is silent by default. Set `DEMO_SPEECH=kokoro` for local narration if the host has Daxur Kokoro.
+
+### Adapt a host workflow
+
+Keep the real host config and fixture imports. Put the demo outside normal test discovery and select it with a separate Chromium config. Compare the normal runner's `--list` before and after and check the demo config selects only the intended tests. Extract each meaningful action with its result assertion. Accept a click callback that defaults to `target => target.click()` and inject `target => video.click(target)` during recording. This keeps the ordinary path fast. No global click interception is needed.
+
+Use synthetic data and a local report for the first run. The rehearsal attaches the video automatically. If reports or traces are uploaded, check host policy before enabling attachments or running the demo in CI. Keep the MP4 local until reviewed. Hand off the working directory, exact tested command and required environment variable names without secrets. If a PowerShell script wrapper requires a literal separator, use `'--'` once before the child command. Direct Node commands above need no separator.
+
+The example below assumes the host has already configured login, routes and a base URL.
+
+```ts
+import { test, expect } from '@playwright/test';
+import { recordPage } from '@daxur-studios/stop-motion-ui';
+
+test.use({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: 1, video: 'off' });
+test('save changes as a demo', async ({ page }) => {
+  test.setTimeout(180_000);
+  await page.goto('/project');
+  const save = page.getByRole('button', { name: 'Save changes' });
+  await expect(save).toBeEnabled();
+  const result = await recordPage(page, {
+    segments: [{ id: 'save', caption: 'Save the project' }],
+    async run({ video }) {
+      await video.segment('save', async () => {
+        await video.click(save);
+        await expect(page.getByText('Changes saved', { exact: true })).toBeVisible();
+        await video.hold(900);
+      });
+    },
+  }, { out: 'artifacts/videos/save', narration: 'off' });
+  console.log(result.video);
+});
+```
+
+Use a Chromium page with an even fixed viewport between 64 and 4096 pixels on each axis, device scale 1 and the pointer inside the viewport. The host owns its browser, context, timeouts, mocks, navigation and teardown. Browser launch and web server options are ignored. An optional `ready(page)` runs before capture. The page remains at the end of the flow. The recorder removes its overlay and listeners and detaches its CDP session. Navigation on a borrowed page uses removable listeners, so the first paint of a new document may precede the overlay.
+
+One recording at a time per page. Separate invocations create isolated run directories. Options include `recipeDir` for local media references (defaults to the working directory), `keepSource`, `fps`, `codec`, `narration`, `log` and an abort `signal`. Cancellation is cooperative. Await all interactions, honor the supplied signal in callbacks and set host timeouts for slow waits. Check the host's separate trace and screenshot policy. No automatic redaction occurs.
 
 ## Continuous games and animation
 
-Version 0.3.0 adds `defineVideo` using the same `run`, `capture` and `render` commands. Copy [the continuous example](../examples/continuous.demo.mjs) alongside the fixture server, or use this shape against your app:
+For web UIs and games, use `defineVideo` using the same `run`, `capture` and `render` commands. Copy [the continuous example](../examples/continuous.demo.mjs) alongside the fixture server, or use this shape against your app:
 
 ```js
-import { defineVideo, daxurSpeech } from '@daxur-studios/stop-motion-ui';
+import { defineVideo, kokoroSpeech } from '@daxur-studios/stop-motion-ui';
 
 export default defineVideo({
   baseURL: 'http://localhost:4200',
-  audioProvider: daxurSpeech({ voice: 'Fola' }),
+  audioProvider: kokoroSpeech(),
   segments: [
     { id: 'intro', caption: 'Starting a round', narration: 'Our collector is ready.' },
     { id: 'start', caption: 'Assigning the collector' },
@@ -75,11 +132,44 @@ export default defineVideo({
 
 Declare every segment up front and await it once, in order. `ready(page)` navigates and prepares the application before recording. Speech is resolved and cached before launching the browser, so TTS latency never becomes footage. Each segment captures its real callback duration; when speech is longer, recording continues until speech plus a short tail fits. Speech segments must use 1x. `--narration off` skips all speech requests. The short/long switch selects speech or silence as in screenshot recipes; a continuous recipe contains one authored speech variant.
 
-`video.click(locator)` waits for a visible main-frame control, scrolls it into view, glides for 0.5–1.1 seconds, checks its current bounds/hit target and presses at arrival. `video.moveTo(x, y)` and `video.clickAt(x, y)` use viewport pixels, useful for page-provided projected scene targets. Await all helpers. A click on a covered, disabled, offscreen-center or repeatedly moving control fails. Iframe controls and drag/keyboard gesture helpers are not supported yet. Keep interactions at 1x; accelerated segments reject these pointer helpers. Use normal Playwright readiness conditions for real app state and `video.hold(ms)` only for authored presentation pauses. Raw `page.mouse`/`locator.click` bypass pacing and can reintroduce teleports.
+`video.click(locator)` waits for a visible main-frame control, scrolls it into view, glides for 0.5–1.1 seconds, checks its current bounds/hit target and presses at arrival. `video.moveTo(x, y)` and `video.clickAt(x, y)` use viewport pixels, useful for page-provided projected scene targets. Await all helpers. A click on a covered, disabled, offscreen-center or repeatedly moving control fails. For drags, see [Focus and drag](#focus-and-drag). Iframe controls and keyboard gestures are unsupported. Keep interactions at 1x. Accelerated segments reject pointer helpers. Use normal Playwright readiness conditions for real app state and `video.hold(ms)` only for authored presentation pauses. Raw `page.mouse`/`locator.click` bypass pacing and can reintroduce teleports.
 
 `speed` ranges from 1 to 20 and changes **footage time**, never simulation speed. **Fit a part into X seconds:** give a segment `fitSeconds: 8` instead of `speed`. After capture the recorder sets that segment's speed to real duration ÷ 8, clamped to 1–20× (never slows real time; if more than 20× would be needed it stays at 20× and logs it, `recording.json` has `fitMet`). Use it for long, variable parts such as a 40 km descent so the video length is predictable; the badge reads `FAST FORWARD`. Same rules as `speed`: no narration, no pointer helpers. Captions and a visible `3× SPEED`/`5× SPEED` badge are baked into captured frames. The pointer stays where the last helper left it during accelerated waits. Prefer semantic app actions, stable DOM locators, and page-exposed scene bounds/readiness; the recorder does not inspect Three.js internals. When navigation occurs during capture, the overlay automatically re-attaches across page loads while preserving pointer position, stage presenters, captions, and speed state.
 
-Optional settings: `viewport` (default 1280×800), `pointer: { x, y }` (default 80,80), `captureFps` (1–30, default 24), `turnPauseMs` (default 350), `cursorDwellMs` (default 400), and `browser: { channel: 'chrome', args: [...] }` for an installed Chrome/game GPU setup. Browsers always run headless. CDP page screencasting is Chromium-only and samples up to `captureFps`; a busy renderer can deliver fewer frames. Output `--fps` controls the encoded cadence, not the captured motion detail. This records the browser viewport, not native dialogs, desktop UI or game/system audio. Only narration is mixed. Diagnostic capture is not performance evidence.
+Optional settings: `viewport` (default 1280×800), `pointer: { x, y }` (default 80,80), `captureFps` (1–30, default 24), `turnPauseMs` (default 350), `cursorDwellMs` (default 400), and `browser: { channel: 'chrome', args: [...] }` for an installed Chrome/game GPU setup. Browsers always run headless.
+
+### Focus and drag
+
+Check `doctor --json` for `video.focus`, `video.drag` and `demo.focus`. Older installs may lack them. Try the [flight recipe](../examples/flight.video.mjs) with [flight.html](../examples/flight.html) beside it. Use the standalone commands above with the new recipe path and `--narration off` first. The narrated version uses local Kokoro.
+
+For `defineVideo` or `recordPage`, declare each thought in order at default speed. Supply speech as usual. Inside `run`, use `video.focus` **in place of** `video.segment` for that ID. The cue leads speech, follows the original visible main-frame element and clears after the automatic hold or when the element disappears. It leaves the mouse parked unless you supply an action. Bring subjects into view first.
+
+```js
+// Given visible Playwright locators and segments from, to, move, result:
+await video.focus('from', card, { label: 'Open ticket' });
+await video.focus('to', lane, { label: 'In review' });
+await video.segment('move', async () => {
+  await video.drag(card, lane);
+  await lane.getByRole('button', { name: 'Ticket 42' }).waitFor();
+});
+await video.focus('result', lane.getByRole('button', { name: 'Ticket 42' }), { label: 'Moved' });
+```
+
+For empty space, reuse one displacement in CSS pixels from the source center. The dashed preview moves no input. Keep the layout still between preview and drop.
+
+```js
+const earlier = { offset: { x: -40 * pixelsPerMinute } };
+await video.focus('to', flight, { ...earlier, label: '07:50 ← 08:30' });
+await video.segment('move', () => video.drag(flight, earlier));
+```
+
+The drag glides to the source, presses, moves with a visible ring, pauses and releases. Both centers must be in the viewport. Use mouse or pointer driven controls. Native file drops, touch and auto-scrolling are outside this helper. A transient warning may only exist while held. Check it with `video.drag(flight, earlier, { beforeDrop: () => warning.waitFor() })`. A failed check still releases the mouse and may commit a drop. Use a safe fixture. Do not nest segments or start another pointer action while held.
+
+Use `tone: 'neutral'` for a white cue when green suggests success. To show a dialog action, use `await video.focus('fix', ben, { label: 'Choose Ben' }, () => video.click(ben))`. Assert the resulting state. Prefer scoped roles to broad text matches that can include captions. Review speech over five seconds without an obvious subject. Split it at a subject change, or use a small speaker pill for deliberate listening.
+
+For `defineDemo`, use `await demo.focus(flight, { id: 'from', label: 'DX 105', narration: 'This is the original flight.' })`. The still uses the same focus options and reserves ID suffixes `--lead` and `--clear` for MP4 timing. GIF exports skip these transitions. Switch to continuous capture when viewers need to see how to drag.
+
+Chromium screencasting targets `captureFps` during motion. A busy renderer can deliver fewer frames. When the page goes still, the recorder keeps the last update even if it arrived between samples. If the stream stays quiet after a segment or dialogue cue changes, the recorder requests one fresh frame. You can leave the pointer parked during a result or caption hold. Output `--fps` controls the encoded cadence. Capture covers the browser viewport and excludes native dialogs, desktop UI and game/system audio. Only narration is mixed. Diagnostic capture is not performance evidence.
 
 ### Presenters and multi-speaker dialogue
 
@@ -136,13 +226,70 @@ export default defineVideo({
 - **Anchors (`anchor` / `presenterAnchor`):** `'corner'` (default stacked stage) or `'cursor'` (viewport-clamped popup below the pointer that waits `cursorDwellMs` after movement stops and vanishes as soon as the next pointer action begins).
 - **Examples & editor handoff:** see [the portrait Q&A example](../examples/multi-speaker-qa.video.mjs) and [the voice-visualizer + cursor example](../examples/voice-visualizer-qa.video.mjs). Rendered runs export `speakers` and exact per-turn `outputStart` / `outputDuration` timestamps in `timeline.json` for downstream editors such as `brunos-video-editor`.
 
-Continuous capture records timestamped JPEGs, source wall time, segment timing, narration refs and the pointer track. Artifacts stage outside the watched app until its browser closes. Source JPEGs are encoded directly into the final HEVC/H.264 MP4, avoiding an intermediate lossy video. For later rerendering without the app or TTS, use `capture` or `run --keep-source`; `result.json` reports `sourceRetained`. Otherwise successful continuous runs remove the JPEGs, and the remaining `recording.json` is metadata, not a rerenderable recording. Final `timeline.json` maps source segments and pointer samples onto output time, including frame-rate rounding; `result.json` reports `captureMode: "continuous-browser-page"`. Contact sheets show source-frame samples; review the edited video for transition timing and speech. Source capture is capped at 18,000 frames / 512 MiB, edited output at 120 seconds / 3600 frames. These are per-run limits; retained runs and failed captures can still accumulate.
+Continuous capture records timestamped JPEGs, source wall time, segment timing, narration refs and the pointer track. Artifacts stage outside the watched app until its browser closes. Source JPEGs are encoded directly into the final HEVC/H.264 MP4, avoiding an intermediate lossy video. For later rerendering without the app or TTS, use `capture` or `run --keep-source`; `result.json` reports `sourceRetained`. Otherwise successful continuous runs remove the JPEGs, and the remaining `recording.json` is metadata, not a rerenderable recording. Final `timeline.json` maps source segments and pointer samples onto output time, including frame-rate rounding; `result.json` reports `captureMode: "continuous-browser-page"`. Contact sheets show decoded output samples; review the edited video for transition timing and speech. Source capture is capped at 18,000 frames / 512 MiB, edited output at 120 seconds / 3600 frames. These are per-run limits; retained runs and failed captures can still accumulate.
 
 This generic package has no dependency on Triangular or its testing entry point. A game recipe may use its existing page helpers alongside the recorder; attaching videos to shared testing result artifacts remains separate integration work.
+
+For a game with several actors, expose the projected targets and camera state from the game. Read the target in viewport pixels while the subject is still, then use `video.clickAt(x, y)`. After a camera switch, wait for the destination view **and** the end of the move. Assert framing for every subject and start the next narration segment when the game reports the event. For example, the rover playground uses this host-specific condition inside the preceding segment.
+
+```js
+await page.waitForFunction(() => {
+  const shot = window.roverDemo.read();
+  return shot.camera === 'free' && !shot.transitioning && shot.event === 'relay-online';
+});
+```
+
+When scenery can hide a subject, wait for visibility separately from framing. In the rover example, enable Rock pass, choose Auto and wait for `shot.camera === 'auto' && !shot.transitioning && shot.clear`. Check `actor.clickable` immediately before aiming. A zero visibility score can hide a label while the subject is still inside the frame. Games using Triangular can implement these signals with `DemoSightLines` and `chooseDemoAngle` from the updated local `triangular-engine/demo-kit` build. Supply opaque blockers, world-space landmarks and suitable poses in the game. Always check the rendered view during a move. If no angle clears, report the obstruction and stop the take.
+
+The following camera examples live in the source checkout only. For predictable traffic the rover recipe in `demos/traffic.video.mjs` starts with Auto and Traffic enabled. The game uses `chooseDemoShot` to tolerate crossings under one second, then `DemoFollowCamera` to return to its preferred side view after two clear seconds with a safe forecast. The director can hold a detour across several trucks. During a brief obstruction, verify that the angle holds and wait for visibility before clicking. For the slower crossing, check `shot.camera === 'auto' && shot.angle !== 'side' && !shot.transitioning && shot.clear`. The fallback angle depends on the viewport. Wait for a settled `side` shot at the relay in this recipe. The director in `playground/shots.mjs` uses known trajectories. For unpredictable movement, pass live visibility scores directly to the follow camera with its default one-second tolerance.
+
+For a side-by-side example run `npm run demo:compare` in this checkout after building the package and playground. The comparison recipe in `demos/compare.video.mjs` checks both camera paths and the peak elevation. The page collects visibility changes on each render so a brief obstruction between Playwright reads still counts.
+
+When a game cannot predict a driver's next action, use the live camera recipe in `demos/live.video.mjs` as a reference. Run `npm run demo:live` in this checkout. The scene controls braking and sends current visibility to DemoKit. Allow time for the one-second tolerance and the glide. A change of angle marks the start of a move. Wait for a clear, settled frame before aiming. A second truck may interrupt the preferred view's return timer while the displayed view stays clear.
+
+When a game supplies **canvas percentages**, convert them to viewport CSS pixels before clicking. Read both values together after the camera settles and verify the selected ID afterwards. A projected rectangle can include empty space or an occluder.
+
+```js
+const { x, y } = await page.evaluate(() => {
+  const canvas = document.querySelector('scene canvas').getBoundingClientRect();
+  const box = window.moonBoopDemo.targets().find(t => t.id === 'collector');
+  if (!box) throw new Error('Collector outside the shot');
+  return {
+    x: canvas.left + canvas.width * (box.x + box.width / 2) / 100,
+    y: canvas.top + canvas.height * (box.y + box.height / 2) / 100,
+  };
+});
+await video.clickAt(x, y);
+await page.waitForFunction(() => window.moonBoopDemo.selection() === 'collector');
+```
+
+## Reconstructed screenshots
+
+Use [the screenshot recipe](../examples/save-project.demo.mjs) for editable stills or GIF output.
+
+Each `demo.capture`, `click`, `circle`, `scrollTo` or `waitFor` step needs a unique `id` containing letters, digits, `_` or `-`. Start with a `capture` to establish the initial frame. `click` captures after its optional `ready` callback and records scrolling if it must bring the target into view. `scrollTo` samples six controlled positions. `waitFor(callback, options)` captures endpoints around a real readiness condition; it does not continuously record the wait. Screenshots settle finite CSS animations and disable infinite ones. Use direct recording to assess continuous gameplay/animation; these reconstructed demos do not establish performance or motion fidelity.
+
+The MP4 renderer connects cursor moves and circles at their displayed endpoints. Waits and animated scrolls add a visible approach if their requested pointer position differs. Await the `demo` helper and use `ready` for application state. Use `defineVideo` for continuous motion and paced input.
+
+## Compact GIFs
+
+Use `defineDemo` for a silent, looping GIF. Mark the screenshots you want with `gif: { caption, holdMs }` on their steps. For a deployment, capture the live version, the deploying state and the final version. Wait for those states through the app's readiness signals. Each `holdMs` controls how long readers see that step, independent of the real deployment time.
+
+```sh
+node ./node_modules/@daxur-studios/stop-motion-ui/bin/stop-motion-ui.mjs doctor --format gif --json
+node ./node_modules/@daxur-studios/stop-motion-ui/bin/stop-motion-ui.mjs run demos/deployment.demo.mjs --format gif --out artifacts/gifs/deployment --json
+node ./node_modules/@daxur-studios/stop-motion-ui/bin/stop-motion-ui.mjs render <scenario-dir> --format gif --gif-cursor-frames 3 --json
+```
+
+When any step has a `gif` setting, only those marked steps appear. Use `gif: {}` to include a step with defaults. A retained scenario without GIF settings uses all events with screenshots. Captions appear below the screenshot and default to the step's narration text when available. Set `caption: ''` for a blank caption. Holds default to 1500 ms and accept multiples of 10 from 20 to 60000 ms.
+
+The cursor jumps by default. `--gif-cursor-frames 3` adds three intermediate frames within each outgoing hold that has time for them. The loop duration stays fixed. Scrolls, waits and circles contribute their final screenshots. GIF runs use Sharp, the package's existing image dependency, and skip speech generation. Rendering a retained GIF scenario needs neither Chromium nor ffmpeg. `result.json` includes the GIF path, dimensions, frame count, duration and byte size.
 
 ## Narration
 
 Default mode is `short`. A step can provide `narration` text and `audio: './audio/save.wav'`, relative to its recipe. Audio is inspected and copied into the isolated scenario. `--narration off` explicitly generates silent video while retaining text. Missing requested audio fails instead of silently dropping speech.
+
+For local Daxur speech, import `kokoroSpeech` from the package and set `audioProvider: kokoroSpeech({ voice: 'af_heart' })`. This uses the external `daxur tts --engine kokoro` command and never switches to cloud synthesis. Use hosted providers only when the host permits sending narration text.
 
 A recipe can automate generation with an adapter:
 
@@ -176,26 +323,26 @@ export default defineDemo({
 
 The helper invokes `daxur generate gemini-speech <text> --out <absolute.wav> --voice Fola --model gemini-3.8-flash-tts --agent` using argument arrays without a shell. Daxur owns the encrypted API key and its automatic content cache; no key is read or stored by this package. Stop Motion UI additionally caches normalized WAVs by text, voice, model and adapter version. Repeating unchanged steps against the same output root avoids invoking Daxur at all. Changing text, voice or model requests new audio; Daxur may then serve its own cache. The adapter never requests `--force`.
 
-Keep each step's narration within 2000 characters; longer text fails before calling Daxur and should be split into steps. `model` and `timeoutMs` are configurable (default 120000 ms per call, also bounded by the job timeout). `command: [executable, ...prefixArgs]` supports custom installations; on Windows use Node plus the CLI JS entrypoint for a custom command. Standard Windows npm shims are resolved automatically. Invalid JSON, non-success status, missing/empty or unexpected output paths and provider errors fail the capture with diagnostics. Audio stream/duration checks still run after generation. Supplied step `audio` takes priority; `--narration off` skips synthesis entirely. The older source replay settings/narration commands are separate and are unchanged.
+Keep each step's narration within 2000 characters; longer text fails before calling Daxur and should be split into steps. `model` and `timeoutMs` are configurable (default 120000 ms per call, also bounded by the job timeout). `command: [executable, ...prefixArgs]` supports custom installations; on Windows use Node plus the CLI JS entrypoint for a custom command. Standard Windows npm shims are resolved automatically. Invalid JSON, non-success status, missing/empty or unexpected output paths and provider errors fail the capture with diagnostics. Audio stream/duration checks still run after generation. Supplied step `audio` takes priority; `--narration off` skips synthesis entirely. The replay settings and local narration server have retired.
 
 ## Discovery and delivery
 
-Add to the consuming repo's AGENTS.md:
+For one recording, point the agent directly to the installed skill. For repeat use, the host can add this pointer to its agent instructions after adjusting for any workspace hoisting.
 
 > For UI demo videos, read `node_modules/@daxur-studios/stop-motion-ui/skills/adopt-stop-motion-capture/SKILL.md`.
 
 In **Codex desktop app / remote chat**, include the returned video's absolute filesystem path in a Markdown image/media embed in the assistant response:
 
 ```markdown
-![Button demo](D:/code/app/artifacts/demos/run-123/demo.mp4)
+![Button demo](D:/code/app/artifacts/videos/save/run-123/demo.mp4)
 ```
 
 Replace the example with the actual result path. Use forward slashes on Windows. For spaces use `![Demo](<D:/code/My App/artifacts/demo.mp4>)`. Keep the leading `!`: a plain file link or printed path is only a fallback; relative paths are insufficient. The app presents the local media through the chat. No separate upload tool, hosted URL, local HTTP server or replay app was used for this handoff.
 
 On 2026-11-05 the user confirmed that the pilot video embedded in this Codex chat plays on their phone. The actual embed targets `D:/code/@daxur-studios/ui/ignore/demo-videos/run-i4wKHf/demo.mp4` (12.467 s, 1280x800, H.264/AAC, about 199 kB). On 2026-11-06 they also confirmed playback of the 34.73-second HEVC/AAC Moon Boop derivative (1,193,824 bytes) and requested compact output by default. These confirmations supersede the earlier report that Codex phone video did not work; they do not establish every client/version or human listening acceptance. Both supported export codecs use `yuv420p` and `+faststart`.
 
-In **Claude Code in the Claude app**, use its available `SendUserFile` tool with absolute `files`, `display: "render"`, `status: "normal"` and a descriptive `caption`. Do not invent that tool in Codex. Antigravity remains untested.
+In **Claude Code in the Claude app**, use its available `SendUserFile` tool with absolute `files`, `display: "render"`, `status: "normal"` and a descriptive `caption`. Do not invent that tool in Codex. Verify other clients individually.
 
 Confirm the file exists and retain the run folder during review. Sharing for user playback does not require opening the video in agent vision/audio context. Contact sheets and transcripts support inspection; actual listening is needed to verify speech quality. If inline playback fails, give the absolute artifact link and useful previews, and state the limitation; a printed laptop path or localhost URL alone is not confirmed remote delivery. No external hosting is configured by this CLI.
 
-For all repositories on one Codex machine, install a personal `share-media-in-chat` skill and reference it from the user-level `~/.codex/AGENTS.md`; this laptop has that setup. Package-relative adoption pointers above carry these instructions to other machines once the updated package is installed. Already installed immutable tarballs retain their earlier skill text until replaced; do not edit node_modules to update them.
+Already installed immutable tarballs retain their earlier skill text until replaced; do not edit node_modules to update them.

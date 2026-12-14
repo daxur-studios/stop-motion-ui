@@ -9,13 +9,14 @@ import { chromium } from 'playwright';
 import { renderScenario, rendererDir } from '../lib/render.mjs';
 import { renderGif } from '../lib/render-gif.mjs';
 import { captureDemo } from '../lib/capture.mjs';
-import { captureVideo } from '../lib/video.mjs';
+import { captureVideo, defaultCaptureFps } from '../lib/video.mjs';
 import { renderVideo } from '../lib/render-video.mjs';
 import { command, mediaBinary } from '../lib/system.mjs';
 import { startApp } from '../lib/app-server.mjs';
 
 const usage = `Usage: stop-motion-ui <doctor|run|capture|render> [recipe-or-scenario] [options]
-  doctor                    Check dependencies for the selected format.
+  doctor [recipe.mjs|ts]    Check dependencies, encoder and optional trusted recipe browser.
+  doctor --host-page        Check MP4 tools for recordPage. Host Playwright supplies Chromium.
   run <recipe.mjs|ts>        Capture and render an agent-authored demo.
   capture <recipe.mjs|ts>    Capture only; retain scenario for later rendering.
   render <scenario-dir>     Render an existing local manifest and assets.
@@ -30,6 +31,7 @@ const usage = `Usage: stop-motion-ui <doctor|run|capture|render> [recipe-or-scen
   --json                    One result object on stdout; logs on stderr.
   --help                    Show this help.
 Recipes import { defineDemo } or { defineVideo } from '@daxur-studios/stop-motion-ui'.
+Start with defineVideo and examples/continuous.demo.mjs for web apps and games.
 Read node_modules/@daxur-studios/stop-motion-ui/skills/adopt-stop-motion-capture/SKILL.md.`;
 
 let runDir, stage = 'arguments', pendingLog = Promise.resolve();
@@ -42,14 +44,18 @@ const printResult = (result, compact = true) => process.stdout.write(JSON.string
 async function main() {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: {
     out: { type: 'string' }, narration: { type: 'string' }, fps: { type: 'string' }, codec: { type: 'string' },
-    format: { type: 'string' }, 'gif-cursor-frames': { type: 'string' },
+    format: { type: 'string' }, 'gif-cursor-frames': { type: 'string' }, 'host-page': { type: 'boolean' },
     json: { type: 'boolean' }, help: { type: 'boolean' }, 'timeout-ms': { type: 'string' }, 'keep-source': { type: 'boolean' },
   } });
   const [action, input] = positionals;
   if (values.help || action === 'help' || !action) { console.log(usage); return; }
   const format = values.format ?? 'mp4';
   if (!['mp4', 'gif'].includes(format)) throw new Error('format must be mp4 or gif');
+  if (values.codec !== undefined && !['hevc', 'h264'].includes(values.codec)) throw new Error('codec must be h264 or hevc');
   const gif = format === 'gif';
+  const hostPage = values['host-page'];
+  if (hostPage && (action !== 'doctor' || positionals.length !== 1 || gif))
+    throw new Error('--host-page is for doctor with MP4 only. Omit the recipe or test path.');
   const cursorFrames = values['gif-cursor-frames'] ?? '0';
   if (!['0', '3'].includes(cursorFrames)) throw new Error('GIF cursor frames must be 0 or 3');
   if (!gif && values['gif-cursor-frames'] !== undefined) throw new Error('--gif-cursor-frames requires --format gif');
@@ -72,20 +78,42 @@ async function main() {
   };
   if (action === 'doctor') {
     stage = 'doctor';
+    if (positionals.length > 2) throw new Error(usage);
+    const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+    const loaded = input && await tsImport(pathToFileURL(path.resolve(input)).href, import.meta.url);
+    const recipe = loaded?.default?.default ?? loaded?.default;
+    if (input && typeof recipe?.run !== 'function') throw new Error('Expected a recipe with a run function');
+    const continuous = recipe?.mode === 'continuous-browser-page';
+    if (continuous && gif) throw new Error('GIF export requires a defineDemo screenshot recipe.');
     const checks = {};
     if (!gif) {
       for (const name of ['ffmpeg', 'ffprobe']) {
         try { const { stdout } = await command(mediaBinary(name), ['-version'], { signal }); checks[name] = { ok: true, version: stdout.split('\n')[0] }; }
         catch (error) { checks[name] = { ok: false, error: error.message }; }
       }
-      try { await access(path.join(rendererDir, 'index.html')); checks.renderer = { ok: true }; }
-      catch { checks.renderer = { ok: false, error: 'Bundled renderer missing; rebuild/reinstall the package' }; }
+      if (checks.ffmpeg.ok) {
+        const encoder = values.codec === 'h264' ? 'libx264' : 'libx265';
+        const { stdout } = await command(mediaBinary('ffmpeg'), ['-hide_banner', '-encoders'], { signal });
+        const ok = stdout.split(/\s+/).includes(encoder);
+        checks.encoder = { ok, encoder, ...(!ok && {error: 'FFmpeg lacks ' + encoder}) };
+      }
+      if (!continuous && !hostPage) {
+        try {
+          for (const asset of ['index.html','canvas.js']) await access(path.join(rendererDir, asset));
+          checks.renderer = { ok: true };
+        } catch { checks.renderer = { ok: false, error: 'Bundled renderer missing; rebuild/reinstall the package' }; }
+      }
     }
-    let browser;
-    try { browser = await chromium.launch({ headless: true }); checks.chromium = { ok: true, version: browser.version() }; }
-    catch (error) { checks.chromium = { ok: false, error: `${error.message}\nInstall with: npx playwright install chromium` }; }
-    finally { await browser?.close(); }
-    const result = { ok: Object.values(checks).every(c => c.ok), checks };
+    if (!hostPage) {
+      let browser;
+      try { browser = await chromium.launch({ ...(continuous ? recipe.browser : {}), headless: true }); checks.chromium = { ok: true, version: browser.version() }; }
+      catch (error) { checks.chromium = { ok: false, error: `${error.message}\nCheck the approved Chromium build for this Playwright version or the channel selected by the recipe.` }; }
+      finally { await browser?.close(); }
+    }
+    const result = { ok: Object.values(checks).every(c => c.ok), toolVersion: pkg.version,
+      ...(hostPage && { browser: { owner: 'host', required: 'chromium', checked: false } }),
+      features: ['defineVideo', 'defineDemo', 'recordPage', 'video.focus', 'video.drag', 'demo.focus', 'fitSeconds', 'dialogue', 'kokoroSpeech', 'reviewFrames', 'gif'],
+      defaults: { captureFps: defaultCaptureFps, fps: 30, codec: 'hevc' }, checks };
     printResult(result, values.json);
     if (!result.ok) process.exitCode = 1;
     return;
