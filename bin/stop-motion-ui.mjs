@@ -10,6 +10,7 @@ import { renderScenario, rendererDir } from '../lib/render.mjs';
 import { renderGif } from '../lib/render-gif.mjs';
 import { captureDemo } from '../lib/capture.mjs';
 import { captureVideo, defaultCaptureFps } from '../lib/video.mjs';
+import { guided } from '../lib/guided.mjs';
 import { renderVideo } from '../lib/render-video.mjs';
 import { command, mediaBinary } from '../lib/system.mjs';
 import { startApp } from '../lib/app-server.mjs';
@@ -31,7 +32,8 @@ const usage = `Usage: stop-motion-ui <doctor|run|capture|render> [recipe-or-scen
   --json                    One result object on stdout; logs on stderr.
   --help                    Show this help.
 Recipes import { defineDemo } or { defineVideo } from '@daxur-studios/stop-motion-ui'.
-Start with defineVideo and examples/continuous.demo.mjs for web apps and games.
+Start narrated UIs with defineVideo({ ready, steps }) and examples/flight.video.mjs.
+Use recordPage(page, { steps }) on a prepared host page. See examples/continuous.demo.mjs for manual segments.
 Read node_modules/@daxur-studios/stop-motion-ui/skills/adopt-stop-motion-capture/SKILL.md.`;
 
 let runDir, stage = 'arguments', pendingLog = Promise.resolve();
@@ -112,8 +114,8 @@ async function main() {
     }
     const result = { ok: Object.values(checks).every(c => c.ok), toolVersion: pkg.version,
       ...(hostPage && { browser: { owner: 'host', required: 'chromium', checked: false } }),
-      features: ['defineVideo', 'defineDemo', 'recordPage', 'video.focus', 'video.drag', 'demo.focus', 'fitSeconds', 'dialogue', 'kokoroSpeech', 'reviewFrames', 'gif'],
-      defaults: { captureFps: defaultCaptureFps, fps: 30, codec: 'hevc' }, checks };
+      features: ['defineVideo', 'defineDemo', 'recordPage', 'guidedSteps', 'video.focus', 'video.drag', 'demo.focus', 'fitSeconds', 'dialogue', 'kokoroSpeech', 'reviewFrames', 'gif'],
+      defaults: { captureFps: defaultCaptureFps, guidedCaptureFps: 30, fps: 30, codec: 'hevc' }, checks };
     printResult(result, values.json);
     if (!result.ok) process.exitCode = 1;
     return;
@@ -179,6 +181,7 @@ async function main() {
       dirty = Boolean((await command('git', ['status', '--porcelain'], { cwd, signal })).stdout.trim());
     } catch {}
     const pkg = JSON.parse(await readFile(new URL('../package.json', import.meta.url), 'utf8'));
+    if (definition?.[guided]) rendered.continuity = path.join(runDir, 'continuity.json');
     return { ok: true, action, toolVersion: pkg.version, captureMode, source, revision, dirty, runDir, resultPath, scenarioDir, sourceRetained, ...rendered };
   };
   const aborted = new Promise((_, reject) => signal.addEventListener('abort', () => reject(signal.reason), { once: true }));

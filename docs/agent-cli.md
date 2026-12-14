@@ -1,6 +1,6 @@
 # Agent video demos
 
-For an existing Playwright suite, start with [setup](#setup) and [record the host page](#existing-playwright-tests). For an independent browser session, use a [standalone recipe](#standalone-commands).
+For narrated interactive UIs, use [guided steps](#guided-steps). For an existing Playwright suite, start with [setup](#setup) and [record the host page](#existing-playwright-tests). For an independent browser session, use a [standalone recipe](#standalone-commands).
 
 ## Setup
 
@@ -9,6 +9,31 @@ Use Node 22.18+, Chromium matching the Playwright runner, FFmpeg and FFprobe. `F
 From the consuming project, check `node -p "require.resolve('@daxur-studios/stop-motion-ui')"`. If absent, use the host's package manager to add the approved version as a dev dependency. For an approved local build, run `npm pack` in the source checkout and `npm install --save-dev "/path/to/package.tgz"` in the consumer. Keep the archive accessible for reinstalls. A machine-local path in a shared lockfile will fail on another machine. Prefer the approved registry version for a shared project.
 
 The resolved file ends in `lib/index.mjs`. Its parent package contains `bin/`, `skills/`, `docs/` and `examples/`. The commands below assume a direct local installation. If the package is hoisted, substitute its actual package directory and quote paths containing spaces. Keep the working directory at the host project. Direct Node commands avoid package lookups by `npx`. If resolution fails, report the missing package or use the host's approved setup. Never substitute the unscoped package.
+
+## Guided steps
+
+Start here for narrated interactive UIs with 0.5.0 or later. Check for `guidedSteps` in the `features` array from `doctor --host-page --json` or standalone doctor. On 0.4.0 use [manual segments](#focus-and-drag). Keep screenshots and GIFs on `defineDemo`.
+
+For a host-owned Chromium page, pass existing locators and application checks directly. Here `flight`, `preview` and `sheet` are locators for the original flight, its held preview and the resulting review dialog. Use a configured speech provider, supplied audio, or rehearse with `narration: 'off'`.
+
+```js
+import { recordPage } from '@daxur-studios/stop-motion-ui';
+const result = await recordPage(page, { audioProvider, steps: [
+  { id: 'from', target: flight, point: true, label: '08:30', narration: 'This flight leaves at eight thirty.' },
+  { id: 'move', target: flight, drag: { offset: { x: -72 } }, label: '07:50',
+    narration: 'Drag it left to seven fifty.',
+    beforeDrop: () => preview.filter({ hasText: '07:50' }).waitFor(),
+    ready: () => sheet.waitFor() },
+] }, { out: 'artifacts/videos/flight' });
+console.log(result.video, result.continuity);
+```
+
+For a fresh page, copy [flight.video.mjs](../examples/flight.video.mjs) and [flight.html](../examples/flight.html) together. Run `node ./node_modules/@daxur-studios/stop-motion-ui/bin/stop-motion-ui.mjs run demos/flight.video.mjs --out artifacts/videos/flight --json` after doctor. The example uses local Kokoro. In `defineVideo({ ready, steps })`, prepare the page in the top-level `ready(page)`. Use `target: page => page.getByRole('button', { name: 'Save' })`, `click: true` and a step-level `ready: page => page.getByText('Saved', { exact: true }).waitFor()` for a click. Use unique IDs and one thought per step. Do not combine steps with `segments` or `run`.
+
+- An observation without a target leaves the cursor still. A target alone adds a neutral cue. This can highlight a row still visible beside an open modal without interacting with the background. Add `point: true` to glide to an interactive target. Use `side: 'left'` to avoid covering nearby text or `tone: 'neutral'` for a white action cue.
+- Actions approach during speech. The green cue clears on press. A drag accepts a visible destination locator or a relative offset in CSS pixels. An offset also draws a dashed preview. Keep both centers on screen. Use `beforeDrop` for a transient check. Even a failed check releases the mouse and may commit the drop. Use safe data.
+- Each click or drag requires a `ready` check that waits for the result or throws. A false result also fails. Avoid raw input and fixed readiness sleeps. The recorder holds after verification and waits for speech to finish. For deliberate adjustments, set per-step `pace` fields in milliseconds. Defaults are `leadMs: 200`, `hoverMs: 360` (670 for drag), `dropMs: 650`, `resultMs: 650` and `readMs: 850`. Use manual segments for typing, custom motion, fast-forward or dialogue.
+- Guided capture and output default to 30 fps. Explicit rates still apply. Low rates can lose motion. Check `continuity.json` next to `result.json` for approach, hover, drag frames and verified result holds in seconds. The recorder rejects timing and source-frame gaps during capture. Inspect the final MP4 as well. Sampled input and paints cannot prove the app actually moved or that a viewer could read the result.
 
 ## Standalone commands
 
@@ -62,7 +87,7 @@ The separate [config](../examples/playwright/playwright.demo.config.ts) starts a
 
 ### Adapt a host workflow
 
-Keep the real host config and fixture imports. Put the demo outside normal test discovery and select it with a separate Chromium config. Compare the normal runner's `--list` before and after and check the demo config selects only the intended tests. Extract each meaningful action with its result assertion. Accept a click callback that defaults to `target => target.click()` and inject `target => video.click(target)` during recording. This keeps the ordinary path fast. No global click interception is needed.
+Keep the real host config and fixture imports. Put the demo outside normal test discovery and select it with a separate Chromium config. Compare the normal runner's `--list` before and after and check the demo config selects only the intended tests. Reuse locators and result assertions in [guided steps](#guided-steps). If an existing imperative action needs a custom sequence, accept a click callback that defaults to `target => target.click()` and inject `target => video.click(target)` during a manual segment.
 
 Use synthetic data and a local report for the first run. The rehearsal attaches the video automatically. If reports or traces are uploaded, check host policy before enabling attachments or running the demo in CI. Keep the MP4 local until reviewed. Hand off the working directory, exact tested command and required environment variable names without secrets. If a PowerShell script wrapper requires a literal separator, use `'--'` once before the child command. Direct Node commands above need no separator.
 
@@ -79,14 +104,10 @@ test('save changes as a demo', async ({ page }) => {
   const save = page.getByRole('button', { name: 'Save changes' });
   await expect(save).toBeEnabled();
   const result = await recordPage(page, {
-    segments: [{ id: 'save', caption: 'Save the project' }],
-    async run({ video }) {
-      await video.segment('save', async () => {
-        await video.click(save);
-        await expect(page.getByText('Changes saved', { exact: true })).toBeVisible();
-        await video.hold(900);
-      });
-    },
+    steps: [{
+      id: 'save', target: save, label: 'Save the project', click: true,
+      ready: () => expect(page.getByText('Changes saved', { exact: true })).toBeVisible(),
+    }],
   }, { out: 'artifacts/videos/save', narration: 'off' });
   console.log(result.video);
 });

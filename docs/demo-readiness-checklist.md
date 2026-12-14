@@ -46,7 +46,7 @@ Pre-flight checklist for prepping any repo/UI before recording a stop-motion-ui 
 
 Name one thing per thought. Preview a move before input, then point to the consequence, even when it appears on another row. Name the fix inside the dialog. Review at phone width. Flag any speech over five seconds without a visible referent for a second look. Split it where the subject changes. For deliberate listening moments, a quiet corner speaker pill is enough in continuous mode.
 
-**Current package.** Use [focus and drag](agent-cli.md#focus-and-drag) with the [flight example](../examples/flight.video.mjs). Verify the helper names in doctor output. Record a continuous walkthrough to teach the gesture. A screenshot recipe can use `await demo.focus(flight, { id: 'from', label: 'DX 105' })` for a static cue.
+**Current package.** Check doctor for `guidedSteps` and follow the [flight example](../examples/flight.video.mjs). Inspect [guided step](agent-cli.md#guided-steps) timing in `continuity.json` and the actual encoded press, intermediate motion and result. For manual segments use [focus and drag](agent-cli.md#focus-and-drag). A screenshot recipe can use `await demo.focus(flight, { id: 'from', label: 'DX 105' })` for a static cue.
 
 **Fallback for old screenshot builds such as 0.2.0.** Copy [point-out.mjs](../demos/point-out.mjs) next to the recipe from this checkout. It is a standalone helper outside the npm package. Start with a normal `demo.capture` and wait for each target to settle. Keep the existing drag and assertions.
 

@@ -18,6 +18,7 @@ export interface StepOptions {
 export interface FocusOptions {
   label?: string;
   tone?: 'green' | 'neutral';
+  side?: 'above' | 'left';
   /** Preview a destination relative to the locator in CSS pixels. */
   offset?: { x?: number; y?: number };
 }
@@ -193,7 +194,7 @@ export interface VideoDefinition extends Omit<DemoDefinition, 'run' | 'seed'> {
   cursorDwellMs?: number;
   /** Default pause in ms between consecutive dialogue turns. Default 350. */
   turnPauseMs?: number;
-  /** Maximum source sample rate, 1–30. Default 24; capture may deliver fewer frames. */
+  /** Maximum source sample rate, 1–30. Default 30 for guided steps, 24 for manual segments. */
   captureFps?: number;
   pointer?: { x: number; y: number };
   /** Optional Chromium launch settings for a game needing installed Chrome/WebGPU. Always headless. */
@@ -201,6 +202,9 @@ export interface VideoDefinition extends Omit<DemoDefinition, 'run' | 'seed'> {
 }
 /** Continuous browser-page capture, separate from screenshot reconstruction. */
 export function defineVideo(definition: VideoDefinition): VideoDefinition & { mode: 'continuous-browser-page' };
+export function defineVideo(definition: Omit<VideoDefinition, 'run' | 'segments'> & {
+  steps: GuidedStep[];
+}): VideoDefinition & { mode: 'continuous-browser-page' };
 
 // Host and recorder may resolve different Playwright releases. Infer callback
 // types from the page instead of comparing two entire, recursive Page APIs.
@@ -208,13 +212,29 @@ type HostPage = Pick<Page, 'isClosed' | 'viewportSize' | 'mouse' | 'waitForTimeo
   locator(selector: string): Pick<Locator, 'boundingBox' | 'waitFor' | 'isEnabled' | 'scrollIntoViewIfNeeded'>;
 };
 
+type Target<P extends HostPage> = ReturnType<P['locator']> | ((page: P) => ReturnType<P['locator']>);
+type ResultCheck<P> = (page: P) => Promise<unknown>;
+/** One spoken thought. A click or drag needs a check for the resulting app state. */
+export type GuidedStep<P extends HostPage = Page> =
+  Pick<VideoSegment, 'id' | 'narration' | 'audio' | 'caption' | 'speaker'> &
+  Omit<FocusOptions, 'offset'> & {
+    pace?: Partial<Record<'leadMs' | 'hoverMs' | 'dropMs' | 'resultMs' | 'readMs', number>>;
+  } & (
+    | { target?: Target<P>; point?: boolean; click?: never; drag?: never; ready?: ResultCheck<P> }
+    | { target: Target<P>; click: true; drag?: never; ready: ResultCheck<P> }
+    | { target: Target<P>; click?: never; drag: Target<P> | { offset: { x?: number; y?: number } };
+        beforeDrop?: ResultCheck<P>; ready: ResultCheck<P> }
+  );
+
 /** Record a host-owned Chromium page. The caller owns navigation, authentication,
  * timeouts, viewport and teardown. Use a dedicated demo test with deviceScaleFactor 1. */
 export function recordPage<P extends HostPage>(page: P,
-  recipe: Omit<VideoDefinition, 'ready' | 'run' | 'browser' | 'webServer' | 'baseURL' | 'actionTimeoutMs'> & {
+  recipe: Omit<VideoDefinition, 'ready' | 'run' | 'segments' | 'browser' | 'webServer' | 'baseURL' | 'actionTimeoutMs'> & {
     ready?: (page: P) => Promise<unknown>;
+  } & ({ steps: GuidedStep<P>[] } | {
+    segments: VideoSegment[];
     run(context: { page: P; video: Video<ReturnType<P['locator']>>; signal: AbortSignal }): Promise<void>;
-  },
+  }),
   options?: {
     out?: string;
     /** Base for relative media paths. Defaults to the working directory. */
@@ -231,6 +251,7 @@ export function recordPage<P extends HostPage>(page: P,
   video: string;
   runDir: string;
   resultPath: string;
+  continuity?: string;
   scenarioDir: string;
   sourceRetained: boolean;
   contactSheet: string;

@@ -9,10 +9,23 @@ Read the host instructions and [setup](../../docs/agent-cli.md#setup). From the 
 
 Use a permitted app URL and synthetic data. Keep sign-in outside capture. Start a rehearsal with `narration: 'off'` or CLI `--narration off`. Follow host requirements for final narration. Check what may be attached, uploaded or sent to speech providers.
 
+## Narrated interactive UIs
+
+Prefer guided steps when doctor lists `guidedSteps` in `features`. On a prepared Chromium page with an approved speech provider, use the host workflow below and pass locators directly.
+
+```js
+const result = await recordPage(page, { audioProvider, steps: [
+  { id: 'save', target: save, label: 'Save', click: true,
+    narration: 'Save the changes.', ready: () => saved.waitFor() },
+] }, { out: 'artifacts/videos/save' });
+```
+
+Give each thought one step. A target alone highlights without moving. Add `point: true` to glide. Each click or drag needs a real result check. Let the recorder handle timing. A failed check stops the run. Inspect `result.continuity` and the encoded video. For a new page use [the flight recipe](../../examples/flight.video.mjs) with `target: page => page.getByTestId('flight')`. See [guided steps](../../docs/agent-cli.md#guided-steps) for drags, defaults and output. On older versions, use supported manual segments below.
+
 ## Existing Playwright tests
 
 1. Run the original test in the host's Chromium project. Check MP4 support with `node ./node_modules/@daxur-studios/stop-motion-ui/bin/stop-motion-ui.mjs doctor --host-page --json`. Verify `toolVersion`, `ok: true` and `recordPage` in `features`. This check skips the browser. See [rehearsal and older versions](../../docs/agent-cli.md#existing-playwright-tests).
-2. Import `recordPage` from `@daxur-studios/stop-motion-ui` in an [opt-in demo](../../examples/playwright/save.demo.ts). Preserve host fixtures, assertions, timeouts and cleanup. Set an even fixed viewport and device scale 1 for the demo. Inject `target => video.click(target)` into [shared actions](../../examples/playwright/save.ts).
+2. Import `recordPage` from `@daxur-studios/stop-motion-ui` in an [opt-in demo](../../examples/playwright/save.demo.ts). Preserve host fixtures, assertions, timeouts and cleanup. Set an even fixed viewport and device scale 1 for the demo. When reusing imperative [shared actions](../../examples/playwright/save.ts), inject `target => video.click(target)` in a manual segment.
 3. Use a separate Chromium config. Check both configs with `--list` to ensure ordinary discovery is unchanged. Run the demo with the host Playwright runner. Never pass a test file to CLI `doctor` or `run`.
 
 ## Standalone app or game
@@ -28,7 +41,7 @@ node ./node_modules/@daxur-studios/stop-motion-ui/bin/stop-motion-ui.mjs run dem
 
 For either video path, keep artifacts ignored and use paced input.
 
-For dense screens, check doctor features for `video.focus` and `video.drag`. Declare one thought per segment at default speed. Use `focus` instead of `segment` for a named subject. It follows a visible locator through the speech hold. For example, given visible card and lane locators and three declared IDs in order,
+For manual segments, check doctor features for `video.focus` and `video.drag`. Declare one thought per segment at default speed. Use `focus` instead of `segment` for a named subject. For example, given visible card and lane locators and three declared IDs in order,
 
 ```js
 await video.focus('from', card, { label: 'Open ticket' });

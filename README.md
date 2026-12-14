@@ -2,13 +2,18 @@
 
 Record a Playwright walkthrough of an HTML app or a browser game. The agent delivers a small MP4 with a paced pointer, captions, optional narration and labeled fast-forward segments. Recipients play the file directly.
 
-For dense screens, [show the subject, gesture and result](docs/agent-cli.md#focus-and-drag). With a build advertising `video.focus` and `video.drag`, each line below consumes one declared segment. The [flight example](examples/flight.video.mjs) also shows how to preview an empty drop position and select a replacement inside a dialog.
+For narrated interactive UIs, start with [guided steps](docs/agent-cli.md#guided-steps) in 0.5.0 or later. Check for `guidedSteps` in doctor features first. On a prepared Chromium page with a speech provider and two locators, give the recorder the action and its observable result.
 
 ```js
-await video.focus('from', card, { label: 'Open ticket' });
-await video.focus('to', lane, { label: 'In review' });
-await video.segment('move', () => video.drag(card, lane));
+import { recordPage } from '@daxur-studios/stop-motion-ui';
+const result = await recordPage(page, { audioProvider, steps: [
+  { id: 'save', target: save, label: 'Save', narration: 'Save the changes.',
+    click: true, ready: () => saved.waitFor() },
+] });
+console.log(result.video, result.continuity);
 ```
+
+The [runnable flight example](examples/flight.video.mjs) shows live dragging, a conflict and dialog clicks without scripting pauses. Use [manual segments](docs/agent-cli.md#focus-and-drag) for custom timing or older builds.
 
 ## For an agent working in another repo
 

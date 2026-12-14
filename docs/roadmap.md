@@ -2,6 +2,8 @@
 
 ## Video-first playground and adoption
 
+[Plan 018](plans/018_guided-walkthroughs.md) brings the Gantt pilot's [guided steps](agent-cli.md#guided-steps) to host pages and standalone recordings in 0.5.0. Check doctor for `guidedSteps` in the consuming project.
+
 [Plan 017](plans/017_narration-focus.md) adds [focus cues and paced dragging](agent-cli.md#focus-and-drag) for dense 2D walkthroughs. The [flight example](../examples/flight.video.mjs) passed visual review. The next consumer check is a live Gantt recording.
 
 [Plan 016](plans/016_blind-agent-trials.md) tested the packaged workflow with six independent agents. Five retest videos passed provisional review. The [trial record](engineering-records/016_blind-agent-trials.md) covers the subsequent quiet-frame fix and the 0.4.0 local rehearsal. For an existing 2D Playwright suite, start with the [work agent prompt](../README.md#existing-playwright-tests). A workplace pilot remains open.

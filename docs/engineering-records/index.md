@@ -27,3 +27,4 @@ tags: [engineering-records, index]
 | [Reactive rover camera](/docs/engineering-records/015_reactive-rover.md) | [PLAN-015](/docs/plans/015_reactive-rover.md) |
 | [Blind agent capture trials](/docs/engineering-records/016_blind-agent-trials.md) | [PLAN-016](/docs/plans/016_blind-agent-trials.md) |
 | [Narrated focus and drag gestures](/docs/engineering-records/017_narration-focus.md) | [PLAN-017](/docs/plans/017_narration-focus.md) |
+| [Guided interactive walkthroughs](/docs/engineering-records/018_guided-walkthroughs.md) | [PLAN-018](/docs/plans/018_guided-walkthroughs.md) |

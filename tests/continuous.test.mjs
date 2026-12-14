@@ -25,6 +25,8 @@ test('host page doctor checks MP4 tools and leaves browser verification to Playw
   assert.equal(code, 0, JSON.stringify(result));
   assert.deepEqual(result.browser, { owner: 'host', required: 'chromium', checked: false });
   assert.ok(result.features.includes('recordPage'));
+  assert.ok(result.features.includes('guidedSteps'));
+  assert.equal(result.defaults.guidedCaptureFps, 30);
   assert.deepEqual(Object.keys(result.checks).sort(), ['encoder', 'ffmpeg', 'ffprobe']);
   assert.equal(result.checks.encoder.encoder, 'libx264');
   for (const args of [['doctor', 'missing.spec.ts'], ['doctor', '--format', 'gif'], ['run', 'missing.spec.ts']]) {
