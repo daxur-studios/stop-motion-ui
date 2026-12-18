@@ -28,3 +28,4 @@ tags: [engineering-records, index]
 | [Blind agent capture trials](/docs/engineering-records/016_blind-agent-trials.md) | [PLAN-016](/docs/plans/016_blind-agent-trials.md) |
 | [Narrated focus and drag gestures](/docs/engineering-records/017_narration-focus.md) | [PLAN-017](/docs/plans/017_narration-focus.md) |
 | [Guided interactive walkthroughs](/docs/engineering-records/018_guided-walkthroughs.md) | [PLAN-018](/docs/plans/018_guided-walkthroughs.md) |
+| [Configurable local speech commands](/docs/engineering-records/019_local-speech-commands.md) | [PLAN-019](/docs/plans/019_local-speech-commands.md) |

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, writeFile, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { daxurSpeech, kokoroSpeech } from '../lib/daxur-speech.mjs';
+import { daxurSpeech, kokoroSpeech } from '@daxur-studios/stop-motion-ui';
 
 test('local Kokoro uses the selected voice and passes narration as one literal argument', async () => {
   const directory = await mkdtemp(path.join(tmpdir(), 'local-speech-'));

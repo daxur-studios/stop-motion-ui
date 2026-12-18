@@ -83,7 +83,7 @@ node ./node_modules/@playwright/test/cli.js test --config demos/playwright/playw
 node ./node_modules/@playwright/test/cli.js test --config demos/playwright/playwright.demo.config.ts
 ```
 
-The separate [config](../examples/playwright/playwright.demo.config.ts) starts a local fixture on port 4237. It runs the [ordinary check](../examples/playwright/save.check.ts) and the [demo test](../examples/playwright/save.demo.ts) in Chromium. Both use the [same save action and assertion](../examples/playwright/save.ts). The demo attaches the MP4 to the test and prints the path to `result.json` under `artifacts/videos/save/`. This rehearsal is silent by default. Set `DEMO_SPEECH=kokoro` for local narration if the host has Daxur Kokoro.
+The separate [config](../examples/playwright/playwright.demo.config.ts) starts a local fixture on port 4237. It runs the [ordinary check](../examples/playwright/save.check.ts) and the [demo test](../examples/playwright/save.demo.ts) in Chromium. Both use the [same save action and assertion](../examples/playwright/save.ts). The demo attaches the MP4 to the test and prints the path to `result.json` under `artifacts/videos/save/`. This rehearsal is silent by default. Set `DEMO_SPEECH=kokoro` to use the [configured speech command](#narration).
 
 ### Adapt a host workflow
 
@@ -310,19 +310,41 @@ The cursor jumps by default. `--gif-cursor-frames 3` adds three intermediate fra
 
 Default mode is `short`. A step can provide `narration` text and `audio: './audio/save.wav'`, relative to its recipe. Audio is inspected and copied into the isolated scenario. `--narration off` explicitly generates silent video while retaining text. Missing requested audio fails instead of silently dropping speech.
 
-For local Daxur speech, import `kokoroSpeech` from the package and set `audioProvider: kokoroSpeech({ voice: 'af_heart' })`. This uses the external `daxur tts --engine kokoro` command and never switches to cloud synthesis. Use hosted providers only when the host permits sending narration text.
+### One Kokoro recipe on different machines
 
-A recipe can automate generation with an adapter:
+Import `kokoroSpeech` and set `audioProvider: kokoroSpeech()`. With no settings, the recorder runs `daxur tts --engine kokoro --voice af_heart --out <file.wav> -- <text>`. To use a different CLI with those flags, set its name or executable path in the process running the test. Check for `cliSpeech` in doctor features before using this setting. Doctor does not synthesize audio.
+
+```powershell
+$env:STOP_MOTION_TTS_COMMAND = 'work-cli'
+```
+
+If the flags differ, use a JSON array matching that CLI's help. For example, a CLI that accepts a positional line and a file argument could use
+
+```powershell
+$env:STOP_MOTION_TTS_COMMAND = '["work-cli","tts","{text}","--file","{output}"]'
+```
+
+Use separate arguments for `{text}`, `{output}` (absolute WAV path) and optionally `{voice}` (speaker override or recipe voice). Leave out the voice flag to use the tool's own default. The CLI must exit successfully after writing the file. No JSON response is required. Use trusted tools only, keep credentials outside arguments and send text to hosted services only with permission. A failed command stops narration without trying another provider.
+
+For an explicit recipe setting, `cliSpeech({ command: ['my-tool', 'say', '{text}', '-o', '{output}'] })` supplies the whole command. The older `kokoroSpeech({ command: ['my-tool'] })` supplies the prefix before `tts`. Both override the environment. Arguments pass without a shell. Windows supports executables and standard npm Node shims. For other Node installations use separate arguments for Node and the script. Changing the command or voice creates a separate cache entry.
+
+### API providers and results
+
+Any provider can implement `AudioProvider`. Its `synthesize` method receives a `SpeechRequest` and returns the local audio path. For an existing API client that returns WAV bytes, the recipe can use
 
 ```js
-audioProvider: {
-  id: 'my-local-tts', version: '1', options: { voice: 'example' },
-  async synthesize({ text, options, signal }) {
-    // Call the supported speech tool, honoring cancellation.
-    return '/absolute/path/to/generated.wav';
+import { writeFile } from 'node:fs/promises';
+const audioProvider = {
+  id: 'my-speech-api', version: '1', options: { voice: 'example' },
+  async synthesize({ text, options, outputPath, signal }) {
+    const wav = await client.speak({ text, voice: options.voice, signal });
+    await writeFile(outputPath, wav, { signal });
+    return outputPath;
   },
-}
+};
 ```
+
+Stop Motion UI measures the audio. After a continuous render, `result.durationSeconds` gives movie length and `result.audioClips` counts clips mixed into it. Read `result.mapping` (`timeline.json`) for each segment's `outputStart`, `outputDuration` and captured `audioDuration` in seconds. A segment can outlast its speech. Dialogue turns have their own timings. A silent rerender can retain the original timing metadata.
 
 Audio is normalized and cached beneath the output root by text, provider ID/version and options. Change the version when changing the adapter or model. Providers receive a capture-owned absolute `outputPath` for generated audio (removed after normalization); returning another supplied file still works. Providers must honor the signal for their owned requests/subprocesses.
 

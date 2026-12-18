@@ -26,6 +26,7 @@ test('host page doctor checks MP4 tools and leaves browser verification to Playw
   assert.deepEqual(result.browser, { owner: 'host', required: 'chromium', checked: false });
   assert.ok(result.features.includes('recordPage'));
   assert.ok(result.features.includes('guidedSteps'));
+  assert.ok(result.features.includes('cliSpeech'));
   assert.equal(result.defaults.guidedCaptureFps, 30);
   assert.deepEqual(Object.keys(result.checks).sort(), ['encoder', 'ffmpeg', 'ffprobe']);
   assert.equal(result.checks.encoder.encoder, 'libx264');
@@ -145,6 +146,9 @@ test('continuous CLI retains real footage, retimes waits, pads speech, rerenders
     assert.ok(recording.frames.length > 20, 'real intermediate animation frames');
     assert.ok(recording.segments[0].end - recording.segments[0].start >= 1.8, 'speech must finish');
     const mapping = JSON.parse(await readFile(r.mapping));
+    assert.equal(r.audioClips, 1);
+    assert.ok(Math.abs(mapping.segments[0].audioDuration - 1.8) < 0.01);
+    assert.ok(mapping.segments[0].outputDuration >= mapping.segments[0].audioDuration);
     const wait = mapping.segments.find(s => s.id === 'wait');
     assert.ok(wait.end - wait.start > 1.5, 'actual readiness wait retained');
     assert.ok(wait.speed > 1 && wait.speed <= 20, 'fitSeconds chooses a speed');

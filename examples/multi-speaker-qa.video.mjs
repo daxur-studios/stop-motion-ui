@@ -1,6 +1,5 @@
-import { spawn } from 'node:child_process';
 import { writeFile } from 'node:fs/promises';
-import { defineVideo } from '@daxur-studios/stop-motion-ui';
+import { cliSpeech, defineVideo } from '@daxur-studios/stop-motion-ui';
 
 // Two-speaker presenter stage example:
 // 1. Host starts as a compact pill while clicking a button on the dashboard.
@@ -42,31 +41,7 @@ function createToneWavBuffer(seconds, frequencyHz) {
 }
 
 const audioProvider = useKokoro
-  ? {
-      id: 'daxur-kokoro-cli',
-      version: '1',
-      options: { voice: 'am_michael' },
-      async synthesize({ text, options, outputPath, signal }) {
-        const voice = String(options.voice || 'am_michael');
-        const rawArgs = ['tts', '--engine', 'kokoro', '--voice', voice, '--out', outputPath, text];
-        const args = process.platform === 'win32'
-          ? rawArgs.map(a => /[\s"&|<>^()]/.test(a) ? `"${a.replace(/"/g, '\\"')}"` : a)
-          : rawArgs;
-        await new Promise((resolve, reject) => {
-          const child = spawn('daxur', args, {
-            signal,
-            shell: process.platform === 'win32',
-            windowsHide: true,
-          });
-          let stderr = '';
-          child.stderr.on('data', chunk => { stderr += chunk; });
-          child.stdout.resume();
-          child.on('error', reject);
-          child.on('close', code => code === 0 ? resolve() : reject(new Error(`daxur tts failed (${code}): ${stderr.slice(-800)}`)));
-        });
-        return outputPath;
-      },
-    }
+  ? cliSpeech({ voice: 'am_michael' })
   : {
       id: 'paced-tone-preview',
       version: '1',

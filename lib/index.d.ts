@@ -33,13 +33,27 @@ export interface Demo {
   waitFor(ready: (page: Page) => Promise<unknown>, options: StepOptions): Promise<void>;
 }
 export interface DemoContext { page: Page; demo: Demo; signal: AbortSignal }
+export interface SpeechRequest {
+  text: string;
+  options: Record<string, unknown>;
+  /** Absolute destination for a generated WAV. */
+  outputPath: string;
+  signal: AbortSignal;
+}
 export interface AudioProvider {
   id: string;
   version: string;
   options?: Record<string, unknown>;
   /** Write to outputPath or return another local clip. Honor cancellation. */
-  synthesize(request: { text: string; options: Record<string, unknown>; outputPath: string; signal: AbortSignal }): Promise<string>;
+  synthesize(request: SpeechRequest): Promise<string>;
 }
+/** Write a WAV using the configured local CLI. Defaults to STOP_MOTION_TTS_COMMAND, then Daxur Kokoro. */
+export function cliSpeech(options?: {
+  /** Full argument array including the executable, {text}, {output} and optionally {voice}. */
+  command?: string[];
+  voice?: string;
+  timeoutMs?: number;
+}): AudioProvider;
 /** Uses the installed Daxur CLI; credentials and provider caching stay in Daxur. */
 export function daxurSpeech(options?: {
   voice?: string;
@@ -48,7 +62,7 @@ export function daxurSpeech(options?: {
   command?: string[];
   timeoutMs?: number;
 }): AudioProvider;
-/** Use local Daxur Kokoro only. No speech service runs inside the recorder. */
+/** Like cliSpeech(), but an explicit command supplies only the executable and prefix before tts. */
 export function kokoroSpeech(options?: { voice?: string; command?: string[]; timeoutMs?: number }): AudioProvider;
 export interface DemoDefinition {
   run(context: DemoContext): Promise<void>;
@@ -255,7 +269,11 @@ export function recordPage<P extends HostPage>(page: P,
   scenarioDir: string;
   sourceRetained: boolean;
   contactSheet: string;
+  /** Full encoded video duration in seconds. */
   durationSeconds: number;
+  /** Number of narration clips mixed into the output. */
+  audioClips: number;
+  /** Path to timeline.json with outputStart, outputDuration and audioDuration in seconds per segment. */
   mapping: string;
   transcript: string;
   reviewFrames: { id: string; frame: number; seconds: number; file: string }[];

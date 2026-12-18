@@ -1,7 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { spawn } from 'node:child_process';
-import { defineVideo } from '../lib/index.mjs';
+import { cliSpeech, defineVideo } from '../lib/index.mjs';
 
 // A local documentary treatment for the shared day-story contract. Supply a
 // validated brief and private asset resolver; neither is embedded in this recipe.
@@ -10,7 +9,6 @@ if (!briefFile) throw new Error('Set DAY_STORY_FILE to a validated day-story JSO
 const brief = JSON.parse(fs.readFileSync(briefFile, 'utf8'));
 const assets = process.env.DAY_STORY_ASSETS ? JSON.parse(fs.readFileSync(process.env.DAY_STORY_ASSETS, 'utf8')) : {};
 const speechCli = process.env.DAY_STORY_SPEECH_CLI;
-if (!speechCli) throw new Error('Set DAY_STORY_SPEECH_CLI to a local speech-generation CLI entrypoint.');
 const colors = { codex: '#8aebcc', claude: '#e7ac7a', agy: '#a9baff', opencode: '#e7d781' };
 const labels = { codex: 'Codex', claude: 'Claude', agy: 'Antigravity', opencode: 'OpenCode' };
 const providerCounts = Object.fromEntries(Object.keys(labels).map(provider => [provider, brief.sources.sessions.filter(s => s.provider === provider).length]));
@@ -50,17 +48,10 @@ window.showChapter = async ({chapter,index,total,count,lanes,mediaData}) => {
  else{kicker('What the day added up to');title(chapter.title);const cards=el('div','cards');cards.style.gridTemplateColumns='repeat(3,1fr)';for(const [label,body]of[['Flight systems','More questions tested against the actual game.'],['Connected agents','Shared ways to ask, compare and review.'],['A coherent story','The next step is a repeatable daily recap.']]){const c=el('div','card','',cards);el('strong','',label,c);el('p','',body,c);}el('div','fine','First editorial pilot · partial source coverage · usage not assessed · no inferred working-hour total');}
 };</script></body></html>`;
 
-const audioProvider = {
-  id: 'local-ae-kokoro', version: '1', options: { engine: 'kokoro', voice: 'af_heart', cli: speechCli },
-  async synthesize({ text, outputPath, signal }) {
-    await new Promise((resolve, reject) => {
-      const child = spawn(process.execPath, [speechCli, 'speech', 'generate', text, '--engine', 'kokoro', '--voice', 'af_heart', '--out', outputPath, '--json'], { signal, windowsHide: true });
-      let stderr = ''; child.stderr.on('data', b => { stderr += b; }); child.stdout.resume();
-      child.on('error', reject); child.on('close', code => code === 0 ? resolve() : reject(new Error(`Local narration failed: ${stderr.slice(-1000)}`)));
-    });
-    return outputPath;
-  },
-};
+// Preserve the original entrypoint override for existing day-story jobs.
+const audioProvider = speechCli ? cliSpeech({
+  command: [process.execPath, speechCli, 'speech', 'generate', '{text}', '--engine', 'kokoro', '--voice', '{voice}', '--out', '{output}', '--json'],
+}) : cliSpeech();
 
 export default defineVideo({
   viewport: { width: 1280, height: 720 }, captureFps: 10, pointer: { x: 1260, y: 700 }, audioProvider,

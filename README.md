@@ -19,6 +19,8 @@ The [runnable flight example](examples/flight.video.mjs) shows live dragging, a 
 
 Use the host-approved `@daxur-studios/stop-motion-ui` package. For MP4 recording you need Node 22.18+, Playwright Chromium, FFmpeg and FFprobe. A silent demo needs no speech service, Angular or game engine. See [setup and workspace paths](docs/agent-cli.md#setup).
 
+For local narration, use `audioProvider: kokoroSpeech()`. It defaults to Daxur. Set `STOP_MOTION_TTS_COMMAND` per machine to use a different executable or argument layout with the same recipe. See [speech commands, API providers and timings](docs/agent-cli.md#narration).
+
 ### Existing Playwright tests
 
 Version 0.4.0 adds `recordPage` for a Chromium page prepared by your tests. Give your agent this prompt and name the test you want to demonstrate.
