@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { mkdtemp, mkdir, readFile, writeFile, copyFile, access } from 'node:fs/promises';
+import { mkdtemp, mkdir, readFile, writeFile, copyFile, access, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -12,7 +12,7 @@ import sharp from 'sharp';
 import { createPacedMouse } from '../lib/paced-mouse.mjs';
 import { createVideoOverlay } from '../lib/video-overlay.mjs';
 import { command, mediaBinary } from '../lib/system.mjs';
-import { validateRecording } from '../lib/render-video.mjs';
+import { renderVideo, validateRecording } from '../lib/render-video.mjs';
 
 const exec = promisify(execFile);
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -34,6 +34,29 @@ test('host page doctor checks MP4 tools and leaves browser verification to Playw
     assert.equal(failure.code, 1);
     assert.match(failure.result.error, /--host-page is for doctor/);
   }
+});
+
+test('continuous encoding maps retimed video and padded audio with FFmpeg 9.1-compatible filters', async t => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'continuous render '));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const viewport = { width: 160, height: 90 };
+  await sharp({ create: { ...viewport, channels: 3, background: '#203040' } }).jpeg().toFile(path.join(dir, 'frame.jpg'));
+  await command(mediaBinary('ffmpeg'), ['-v', 'error', '-f', 'lavfi', '-i', 'sine=duration=0.25', 'clip.wav'], { cwd: dir });
+  await writeFile(path.join(dir, 'recording.json'), JSON.stringify({
+    schema: 1, mode: 'continuous-browser-page', viewport, sourceDuration: 3,
+    frames: [{ sourceTime: 0, file: 'frame.jpg' }],
+    segments: [
+      { id: 'start', start: 0, end: 0.5, speed: 1, audio: 'clip.wav' },
+      { id: 'wait', start: 0.5, end: 2.5, speed: 2 },
+      { id: 'done', start: 2.5, end: 3, speed: 1, audio: 'clip.wav', audioOffset: 0.125 },
+    ],
+  }));
+
+  const { media, durationSeconds } = await renderVideo(dir, path.join(dir, 'output'), { fps: 12 });
+  assert.deepEqual(media.streams.map(s => s.codec_name), ['hevc', 'aac']);
+  assert.equal(Number(media.streams[0].nb_frames), 24);
+  assert.ok(Math.abs(durationSeconds - 2) < 0.1);
+  assert.ok(Math.abs(Number(media.streams[1].duration) - 2) < 0.1);
 });
 
 test('continuous pointer has a black edge on white, including while pressed', async () => {
