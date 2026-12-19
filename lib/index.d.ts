@@ -278,3 +278,43 @@ export function recordPage<P extends HostPage>(page: P,
   transcript: string;
   reviewFrames: { id: string; frame: number; seconds: number; file: string }[];
 }>;
+
+export interface FlickerCheckOptions {
+  /** Target width for fast CPU scan (default 640, capped at source width). */
+  analysisWidth?: number;
+  /** Minimum max-channel RGB jump (0–255) on both A->B and B->A transitions (default 8). */
+  minJump?: number;
+  /** Maximum |C-A| / min(|B-A|, |C-B|) return ratio to classify as A->B->A oscillation (default 0.5). */
+  returnRatio?: number;
+  /** Percentage of frame pixels oscillating in one frame to flag flickerDetected (default 1.0). */
+  failPercent?: number;
+  /** Optional destination path for a magenta-overlay PNG of the peak flicker frame. */
+  heatmapPath?: string;
+  /** When true, only write heatmapPath if flickerDetected is true. */
+  onlyWriteHeatmapOnFlicker?: boolean;
+  signal?: AbortSignal;
+}
+
+export interface FlickerSpike {
+  index: number;
+  timeSeconds: number;
+  pixels: number;
+  percent: number;
+}
+
+export interface FlickerCheckResult {
+  ok: true;
+  video: string;
+  fps: number;
+  framesAnalyzed: number;
+  analysisSize: { width: number; height: number };
+  thresholds: { minJump: number; returnRatio: number; failPercent: number };
+  flickerDetected: boolean;
+  peakFrame: (FlickerSpike & { bbox: { x: number; y: number; width: number; height: number } | null }) | null;
+  spikes: FlickerSpike[];
+  heatmap: string | null;
+  elapsedMs: number;
+}
+
+/** Detect high-frequency A->B->A frame-to-frame flicker or z-fighting in an MP4 video. */
+export function checkFlicker(videoPath: string, options?: FlickerCheckOptions): Promise<FlickerCheckResult>;

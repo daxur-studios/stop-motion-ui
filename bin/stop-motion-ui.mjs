@@ -12,23 +12,29 @@ import { captureDemo } from '../lib/capture.mjs';
 import { captureVideo, defaultCaptureFps } from '../lib/video.mjs';
 import { guided } from '../lib/guided.mjs';
 import { renderVideo } from '../lib/render-video.mjs';
+import { checkFlicker } from '../lib/flicker.mjs';
 import { command, mediaBinary } from '../lib/system.mjs';
 import { startApp } from '../lib/app-server.mjs';
 
-const usage = `Usage: stop-motion-ui <doctor|run|capture|render> [recipe-or-scenario] [options]
+const usage = `Usage: stop-motion-ui <doctor|run|capture|render|check-flicker> [recipe-or-scenario] [options]
   doctor [recipe.mjs|ts]    Check dependencies, encoder and optional trusted recipe browser.
   doctor --host-page        Check MP4 tools for recordPage. Host Playwright supplies Chromium.
   run <recipe.mjs|ts>        Capture and render an agent-authored demo.
   capture <recipe.mjs|ts>    Capture only; retain scenario for later rendering.
   render <scenario-dir>     Render an existing local manifest and assets.
+  check-flicker <video.mp4> Scan a video for A->B->A frame-to-frame flicker or z-fighting.
   --out <directory>         Parent directory for isolated runs (artifacts/videos/stop-motion or artifacts/gifs/stop-motion).
                            For render only, may be a new .mp4 or .gif path matching the format.
+                           For check-flicker, optional .png path or directory for the peak-flicker heatmap.
   --format mp4|gif          Default mp4. GIF is silent and uses screenshot steps.
   --gif-cursor-frames 0|3   Intermediate frames per GIF cursor move (default 0).
   --narration off|short|long Explicitly select silent video or supplied audio.
   --fps <1-60>              Default 30. --codec hevc|h264 (default hevc).
   --timeout-ms <ms>         Whole job limit; default 600000 (10 minutes).
   --keep-source             Retain continuous run frames for later rerendering.
+  --check-flicker           Run opt-in A->B->A flicker QA pass after MP4 render.
+  --min-jump <1-255>        Flicker min RGB jump threshold (default 8).
+  --fail-percent <0-100>    Flicker peak frame % threshold (default 1.0).
   --json                    One result object on stdout; logs on stderr.
   --help                    Show this help.
 Recipes import { defineDemo } or { defineVideo } from '@daxur-studios/stop-motion-ui'.
@@ -48,6 +54,7 @@ async function main() {
     out: { type: 'string' }, narration: { type: 'string' }, fps: { type: 'string' }, codec: { type: 'string' },
     format: { type: 'string' }, 'gif-cursor-frames': { type: 'string' }, 'host-page': { type: 'boolean' },
     json: { type: 'boolean' }, help: { type: 'boolean' }, 'timeout-ms': { type: 'string' }, 'keep-source': { type: 'boolean' },
+    'check-flicker': { type: 'boolean' }, 'min-jump': { type: 'string' }, 'fail-percent': { type: 'string' },
   } });
   const [action, input] = positionals;
   if (values.help || action === 'help' || !action) { console.log(usage); return; }
@@ -114,13 +121,32 @@ async function main() {
     }
     const result = { ok: Object.values(checks).every(c => c.ok), toolVersion: pkg.version,
       ...(hostPage && { browser: { owner: 'host', required: 'chromium', checked: false } }),
-      features: ['defineVideo', 'defineDemo', 'recordPage', 'guidedSteps', 'video.focus', 'video.drag', 'demo.focus', 'fitSeconds', 'dialogue', 'kokoroSpeech', 'cliSpeech', 'reviewFrames', 'gif'],
+      features: ['defineVideo', 'defineDemo', 'recordPage', 'guidedSteps', 'video.focus', 'video.drag', 'demo.focus', 'fitSeconds', 'dialogue', 'kokoroSpeech', 'cliSpeech', 'reviewFrames', 'gif', 'checkFlicker'],
       defaults: { captureFps: defaultCaptureFps, guidedCaptureFps: 30, fps: 30, codec: 'hevc' }, checks };
     printResult(result, values.json);
     if (!result.ok) process.exitCode = 1;
     return;
   }
+  if (action === 'check-flicker') {
+    stage = 'check-flicker';
+    if (!input || positionals.length !== 2) throw new Error(usage);
+    const heatmapPath = values.out
+      ? (values.out.toLowerCase().endsWith('.png') ? path.resolve(values.out) : path.join(path.resolve(values.out), 'flicker-heatmap.png'))
+      : undefined;
+    const flickerOptions = {
+      signal,
+      ...(heatmapPath && { heatmapPath }),
+      ...(values['min-jump'] !== undefined && { minJump: Number(values['min-jump']) }),
+      ...(values['fail-percent'] !== undefined && { failPercent: Number(values['fail-percent']) }),
+    };
+    const report = await checkFlicker(input, flickerOptions);
+    printResult(report, values.json);
+    return;
+  }
   if (!['run', 'capture', 'render'].includes(action) || !input || positionals.length !== 2) throw new Error(usage);
+  if (values['check-flicker'] && (gif || action === 'capture')) {
+    throw new Error('--check-flicker requires an MP4 run or render.');
+  }
   const cwd = process.cwd();
   const source = path.resolve(input);
   const exactOutput = action === 'render' && values.out?.endsWith(`.${format}`) ? path.resolve(values.out) : null;
@@ -170,6 +196,16 @@ async function main() {
       const key = gif ? 'gif' : 'video';
       await copyFile(rendered[key], exactOutput, constants.COPYFILE_EXCL);
       rendered[key] = exactOutput;
+    }
+    if (values['check-flicker'] && rendered.video) {
+      stage = 'check-flicker';
+      rendered.flicker = await checkFlicker(rendered.video, {
+        heatmapPath: path.join(runDir, 'flicker-heatmap.png'),
+        onlyWriteHeatmapOnFlicker: true,
+        ...(values['min-jump'] !== undefined && { minJump: Number(values['min-jump']) }),
+        ...(values['fail-percent'] !== undefined && { failPercent: Number(values['fail-percent']) }),
+        signal,
+      });
     }
     // Only remove frames from the scenario created by this successful run.
     // Capture and explicit retention preserve rerenderable source material.

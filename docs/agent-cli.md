@@ -44,7 +44,10 @@ node ./node_modules/@daxur-studios/stop-motion-ui/bin/stop-motion-ui.mjs doctor 
 node ./node_modules/@daxur-studios/stop-motion-ui/bin/stop-motion-ui.mjs run demos/continuous.demo.mjs --out artifacts/videos/save-project --json
 node ./node_modules/@daxur-studios/stop-motion-ui/bin/stop-motion-ui.mjs capture demos/continuous.demo.mjs --out artifacts/videos/save-project --json
 node ./node_modules/@daxur-studios/stop-motion-ui/bin/stop-motion-ui.mjs render artifacts/videos/save-project/run-ABC/scenario --out artifacts/videos/save-project/revised.mp4 --json
+node ./node_modules/@daxur-studios/stop-motion-ui/bin/stop-motion-ui.mjs check-flicker artifacts/videos/save-project/run-ABC/demo.mp4 --out artifacts/videos/save-project/run-ABC --json
 ```
+
+Use `check-flicker <video.mp4>` (or pass `--check-flicker` to `run` / `render`) to run a fast, deterministic 3-frame `A→B→A` oscillation pass that flags terrain z-fighting and frame flashes without false-triggering on smooth camera motion. When flicker exceeds `--fail-percent` (default `1.0%` of the frame), it reports the peak frame, timestamp, bounding box, and writes `flicker-heatmap.png` if `--out` or `--check-flicker` is supplied.
 
 `run` captures and renders; `capture` retains a scenario; `render` needs only that scenario. Put new outputs under gitignored `artifacts/videos/<topic>/` in the consuming repository; without `--out`, the CLI defaults to `artifacts/videos/stop-motion/`. Each invocation creates an isolated `run-*` folder beneath `--out`, preserving earlier evidence and authored inputs. These files do not automatically expire. For render only, `--out <new.mp4>` also copies the video to that exact path and refuses overwrite. JSON results identify artifacts and diagnostics. Failed jobs retain `result.json`, `run.log` and any captured `scenario/failure.png`.
 
