@@ -36,7 +36,7 @@ export interface DemoContext { page: Page; demo: Demo; signal: AbortSignal }
 export interface SpeechRequest {
   text: string;
   options: Record<string, unknown>;
-  /** Absolute destination for a generated WAV. */
+  /** Absolute temporary audio destination. The recorder normalizes the clip to WAV. */
   outputPath: string;
   signal: AbortSignal;
 }
@@ -47,6 +47,13 @@ export interface AudioProvider {
   /** Write to outputPath or return another local clip. Honor cancellation. */
   synthesize(request: SpeechRequest): Promise<string>;
 }
+/** Direct ElevenLabs TTS. preflight() checks local settings without sending text or spending credits. */
+export function elevenLabsSpeech(options?: {
+  /** Defaults to ELEVENLABS_VOICE_ID. */
+  voice?: string;
+  model?: string;
+  timeoutMs?: number;
+}): AudioProvider & { preflight(): void };
 /** Write a WAV using the configured local CLI. Defaults to STOP_MOTION_TTS_COMMAND, then Daxur Kokoro. */
 export function cliSpeech(options?: {
   /** Full argument array including the executable, {text}, {output} and optionally {voice}. */

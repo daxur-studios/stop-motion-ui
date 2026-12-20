@@ -313,6 +313,8 @@ The cursor jumps by default. `--gif-cursor-frames 3` adds three intermediate fra
 
 Default mode is `short`. A step can provide `narration` text and `audio: './audio/save.wav'`, relative to its recipe. Audio is inspected and copied into the isolated scenario. `--narration off` explicitly generates silent video while retaining text. Missing requested audio fails instead of silently dropping speech.
 
+For hosted [ElevenLabs narration](../skills/adopt-stop-motion-capture/references/elevenlabs.md), use `elevenLabsSpeech()`. Continuous recipes check declared speech settings locally during doctor and before recording.
+
 ### One Kokoro recipe on different machines
 
 Import `kokoroSpeech` and set `audioProvider: kokoroSpeech()`. With no settings, the recorder runs `daxur tts --engine kokoro --voice af_heart --out <file.wav> -- <text>`. To use a different CLI with those flags, set its name or executable path in the process running the test. Check for `cliSpeech` in doctor features before using this setting. Doctor does not synthesize audio.

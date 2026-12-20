@@ -29,3 +29,4 @@ tags: [engineering-records, index]
 | [Narrated focus and drag gestures](/docs/engineering-records/017_narration-focus.md) | [PLAN-017](/docs/plans/017_narration-focus.md) |
 | [Guided interactive walkthroughs](/docs/engineering-records/018_guided-walkthroughs.md) | [PLAN-018](/docs/plans/018_guided-walkthroughs.md) |
 | [Configurable local speech commands](/docs/engineering-records/019_local-speech-commands.md) | [PLAN-019](/docs/plans/019_local-speech-commands.md) |
+| [Native ElevenLabs narration and offline preflight](/docs/engineering-records/020_elevenlabs-narration.md) | [PLAN-020](/docs/plans/020_elevenlabs-narration.md) |

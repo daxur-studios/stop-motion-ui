@@ -8,6 +8,7 @@ import { tsImport } from 'tsx/esm/api';
 import { chromium } from 'playwright';
 import { renderScenario, rendererDir } from '../lib/render.mjs';
 import { renderGif } from '../lib/render-gif.mjs';
+import { preflightNarration } from '../lib/audio.mjs';
 import { captureDemo } from '../lib/capture.mjs';
 import { captureVideo, defaultCaptureFps } from '../lib/video.mjs';
 import { guided } from '../lib/guided.mjs';
@@ -95,6 +96,14 @@ async function main() {
     const continuous = recipe?.mode === 'continuous-browser-page';
     if (continuous && gif) throw new Error('GIF export requires a defineDemo screenshot recipe.');
     const checks = {};
+    if (continuous) {
+      const narration = values.narration ?? recipe.narration ?? 'short';
+      if (!['off', 'short', 'long'].includes(narration)) throw new Error('narration must be off, short or long');
+      try {
+        preflightNarration(recipe, narration);
+        checks.narration = { ok: true, mode: narration, synthesized: false };
+      } catch (error) { checks.narration = { ok: false, error: error.message }; }
+    }
     if (!gif) {
       for (const name of ['ffmpeg', 'ffprobe']) {
         try { const { stdout } = await command(mediaBinary(name), ['-version'], { signal }); checks[name] = { ok: true, version: stdout.split('\n')[0] }; }
@@ -121,7 +130,7 @@ async function main() {
     }
     const result = { ok: Object.values(checks).every(c => c.ok), toolVersion: pkg.version,
       ...(hostPage && { browser: { owner: 'host', required: 'chromium', checked: false } }),
-      features: ['defineVideo', 'defineDemo', 'recordPage', 'guidedSteps', 'video.focus', 'video.drag', 'demo.focus', 'fitSeconds', 'dialogue', 'kokoroSpeech', 'cliSpeech', 'reviewFrames', 'gif', 'checkFlicker'],
+      features: ['defineVideo', 'defineDemo', 'recordPage', 'guidedSteps', 'video.focus', 'video.drag', 'demo.focus', 'fitSeconds', 'dialogue', 'kokoroSpeech', 'cliSpeech', 'elevenLabsSpeech', 'reviewFrames', 'gif', 'checkFlicker'],
       defaults: { captureFps: defaultCaptureFps, guidedCaptureFps: 30, fps: 30, codec: 'hevc' }, checks };
     printResult(result, values.json);
     if (!result.ok) process.exitCode = 1;
@@ -171,6 +180,8 @@ async function main() {
       if (gif && captureMode === 'continuous-browser-page') throw new Error('GIF export requires a defineDemo screenshot recipe.');
       narration = gif ? 'off' : values.narration || definition.narration || 'short';
       if (!['off', 'short', 'long'].includes(narration)) throw new Error('narration must be off, short or long');
+      stage = 'narration-preflight';
+      if (captureMode === 'continuous-browser-page') preflightNarration(definition, narration);
       stage = 'app-start';
       stopApp = await startApp(definition.webServer, { cwd, signal, log });
       stage = 'capture';
