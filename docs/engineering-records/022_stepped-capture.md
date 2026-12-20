@@ -33,6 +33,13 @@ Plan: [PLAN-022](/docs/plans/022_stepped-capture.md).
 - **Human visual acceptance:** Embedded MP4 shared with Bruno; Bruno confirmed (`conf, proceed`) to formalize and land on `main`.
 - **Full suite verification:** `ae queue run --parallel --label "stop-motion-ui full test suite" -- npm test` passed (`44/44` tests across 17 files, 56.5s), and `triangular docs records check --root .` passed (`OK: 21 mapped and 0 legacy plan(s)`).
 
+### 2026-12-20 — Independent review fixes before single-game pilot
+
+- **Scoped animation ownership & cleanup:** Added `stepAnimations` (default `true` on CLI-owned pages, `false` on borrowed `recordPage` pages), scaled stepped animation advancement by `playbackRate`, left previously paused animations untouched, and restored owned animations in `finally`.
+- **Exact fixed-step frame counter:** Replaced per-wait `min(frameStepMs, remaining)` stub ticks with integer `frameIndex` + `carryMs` remainder carry so every `stepFrame(page, dtMs)` call receives exact `1000 / captureFps` ms and frames have exact `1 / captureFps` spacing without trailing duplicate boundary stills.
+- **Pointer-before-capture alignment:** Moved pointer updates ahead of `stepOneFrame()` during stepped glides so logged `pointerTrack` coordinates match the rendered screenshot at that timestamp; preserved monotonic `performance.now()` for realtime glides.
+- **Engine readiness & capability discovery:** Added `video.advanceUntil(predicate, { maxFrames, timeoutMs })` and advertised `steppedCapture` + `video.advanceUntil` in `doctor --json`.
+
 ## Scope history
 
 <!-- tri:scope-history -->

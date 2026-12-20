@@ -1,12 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
 import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { defineVideo } from '../lib/video.mjs';
-import { captureVideo } from '../lib/video.mjs';
+import { chromium } from 'playwright';
+import { defineVideo, captureVideo } from '../lib/video.mjs';
 import { renderVideo } from '../lib/render-video.mjs';
+
+const execFileAsync = promisify(execFile);
 
 const FIXTURE_HTML = `<!doctype html>
 <html>
@@ -35,6 +39,8 @@ const FIXTURE_HTML = `<!doctype html>
     let simMs = 0;
     let frames = 0;
     let speed = 1;
+    window.__lastPointer = { x: 80, y: 80 };
+    window.addEventListener('mousemove', e => { window.__lastPointer = { x: e.clientX, y: e.clientY }; });
     btn.addEventListener('click', () => {
       speed = 2.5;
       btn.classList.add('boosted');
@@ -63,7 +69,7 @@ const FIXTURE_HTML = `<!doctype html>
       simMs += dtMs;
       frames += 1;
       draw();
-      return { simMs, frames };
+      return { simMs, frames, pointer: window.__lastPointer };
     };
     window.__gameState = () => ({ simMs, frames, animTime: document.getAnimations()[0]?.currentTime ?? 0 });
     draw();
@@ -71,93 +77,181 @@ const FIXTURE_HTML = `<!doctype html>
 </body>
 </html>`;
 
-test('stepped capture drives virtual clock, CSS animations, and game stepFrame cleanly at 1x playback', async () => {
+async function withServer(fn) {
   const server = http.createServer((req, res) => {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     res.end(FIXTURE_HTML);
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   const { port } = server.address();
-  const baseURL = `http://127.0.0.1:${port}`;
-  const workDir = await mkdtemp(path.join(tmpdir(), 'stop-motion-stepped-test-'));
-  const scenarioDir = path.join(workDir, 'scenario');
-  const runDir = path.join(workDir, 'run');
-
   try {
-    let gameState;
-    const recipe = defineVideo({
-      captureMode: 'stepped',
-      captureFps: 30,
-      viewport: { width: 640, height: 480 },
-      baseURL,
-      ready: async page => {
-        await page.goto('/');
-        await page.locator('#boost').waitFor({ state: 'visible' });
-      },
-      stepFrame: async (page, dtMs) => {
-        await page.evaluate(dt => window.__gameStep(dt), dtMs);
-      },
-      steps: [
-        {
-          id: 'boost',
-          target: page => page.locator('#boost'),
-          label: 'Boost orbit',
-          click: true,
-          ready: async page => {
-            await page.getByRole('button', { name: 'Boosted!' }).waitFor();
-          },
-          pace: { leadMs: 200, hoverMs: 360, resultMs: 2000 },
-        },
-        {
-          id: 'observe',
-          ready: async page => {
-            gameState = await page.evaluate(() => window.__gameState());
-          },
-          pace: { readMs: 1000 },
-        },
-      ],
-    });
-
-    const controller = new AbortController();
-    const wallStart = Date.now();
-    await captureVideo(recipe, scenarioDir, {
-      recipeDir: workDir,
-      cacheDir: workDir,
-      narration: 'off',
-      signal: controller.signal,
-    });
-    const wallMs = Date.now() - wallStart;
-
-    const recording = JSON.parse(await readFile(path.join(scenarioDir, 'recording.json'), 'utf8'));
-    assert.equal(recording.captureMode, 'stepped');
-    assert.equal(recording.captureFps, 30);
-    assert.ok(recording.sourceDuration >= 3.5, `expected >= 3.5s virtual duration, got ${recording.sourceDuration}`);
-    assert.ok(recording.frames.length >= 100, `expected >= 100 stepped frames, got ${recording.frames.length}`);
-
-    // Verify frame spacing is locked to 1/30s (no dropped frames).
-    let maxGap = 0;
-    for (let i = 1; i < recording.frames.length; i++) {
-      maxGap = Math.max(maxGap, recording.frames[i].sourceTime - recording.frames[i - 1].sourceTime);
-    }
-    assert.ok(maxGap <= 0.036, `expected locked 30fps spacing (<=36ms), got ${(maxGap * 1000).toFixed(1)}ms`);
-
-    // Verify both game simulation and CSS keyframe animation advanced on the virtual clock.
-    assert.ok(gameState.simMs >= 2500, `expected game simMs >= 2500, got ${gameState.simMs}`);
-    assert.ok(gameState.frames >= 75, `expected game frames >= 75, got ${gameState.frames}`);
-    assert.ok(gameState.animTime >= 2500, `expected CSS animation currentTime >= 2500, got ${gameState.animTime}`);
-
-    // Render to a real MP4 and confirm it succeeds.
-    const rendered = await renderVideo(scenarioDir, runDir, {
-      fps: 30,
-      codec: 'h264',
-      narration: 'off',
-      signal: controller.signal,
-    });
-    const mp4Info = await stat(rendered.video);
-    assert.ok(mp4Info.size > 5000, `expected non-empty MP4, got ${mp4Info.size} bytes`);
-    console.log(`[stepped-capture] virtual=${recording.sourceDuration.toFixed(2)}s frames=${recording.frames.length} wall=${(wallMs / 1000).toFixed(2)}s maxGap=${(maxGap * 1000).toFixed(1)}ms mp4=${mp4Info.size}B`);
+    return await fn(`http://127.0.0.1:${port}`);
   } finally {
     server.close();
-    await rm(workDir, { recursive: true, force: true });
   }
+}
+
+test('stepped capture uses exact fixed dtMs, aligns pointer before capture, supports advanceUntil, and renders 1x MP4', async () => {
+  await withServer(async baseURL => {
+    const workDir = await mkdtemp(path.join(tmpdir(), 'stop-motion-stepped-test-'));
+    const scenarioDir = path.join(workDir, 'scenario');
+    const runDir = path.join(workDir, 'run');
+    try {
+      const seenDts = [];
+      const pointerAtStep = [];
+      let gameState;
+      const recipe = defineVideo({
+        captureMode: 'stepped',
+        captureFps: 30,
+        viewport: { width: 640, height: 480 },
+        baseURL,
+        ready: async page => {
+          await page.goto('/');
+          await page.locator('#boost').waitFor({ state: 'visible' });
+        },
+        stepFrame: async (page, dtMs) => {
+          seenDts.push(dtMs);
+          const snap = await page.evaluate(dt => window.__gameStep(dt), dtMs);
+          pointerAtStep.push(snap.pointer);
+        },
+        steps: [
+          {
+            id: 'boost',
+            target: page => page.locator('#boost'),
+            label: 'Boost orbit',
+            click: true,
+            ready: async page => {
+              await page.getByRole('button', { name: 'Boosted!' }).waitFor();
+            },
+            pace: { leadMs: 200, hoverMs: 360, resultMs: 1200 },
+          },
+          {
+            id: 'observe',
+            ready: async page => {
+              gameState = await page.evaluate(() => window.__gameState());
+            },
+            pace: { readMs: 1000 },
+          },
+        ],
+      });
+
+      const controller = new AbortController();
+      await captureVideo(recipe, scenarioDir, {
+        recipeDir: workDir,
+        cacheDir: workDir,
+        narration: 'off',
+        signal: controller.signal,
+      });
+
+      const recording = JSON.parse(await readFile(path.join(scenarioDir, 'recording.json'), 'utf8'));
+      assert.equal(recording.captureMode, 'stepped');
+      assert.equal(recording.captureFps, 30);
+      assert.ok(seenDts.length >= 80, `expected >= 80 stepped frames, got ${seenDts.length}`);
+      // Every single stepFrame invocation must receive exact 1000/30 ms (no stub ticks).
+      for (const dt of seenDts) {
+        assert.ok(Math.abs(dt - 1000 / 30) < 1e-6, `expected exact 33.333ms dt, got ${dt}`);
+      }
+      // Every consecutive frame gap must be exact 1/30s (no trailing 0.001ms duplicate boundary).
+      for (let i = 1; i < recording.frames.length; i++) {
+        const gap = recording.frames[i].sourceTime - recording.frames[i - 1].sourceTime;
+        assert.ok(Math.abs(gap - 1 / 30) < 1e-6, `expected exact 1/30s gap at frame ${i}, got ${gap}`);
+      }
+      // Verify pointer-before-capture alignment: at each pointer sample timestamp > 0,
+      // the frame stepped at that exact index already saw that pointer position.
+      for (const sample of recording.pointerTrack.filter(p => p.sourceTime > 0)) {
+        const idx = Math.round(sample.sourceTime * 30) - 1;
+        const observed = pointerAtStep[idx];
+        assert.ok(observed, `missing stepped frame for pointer sample at ${sample.sourceTime}`);
+        assert.ok(Math.hypot(observed.x - sample.x, observed.y - sample.y) <= 1.5,
+          `pointer mismatch at frame ${idx + 1}: saw (${observed.x},${observed.y}) vs logged (${sample.x},${sample.y})`);
+      }
+      assert.ok(gameState.animTime >= 1500, `expected CSS animation currentTime >= 1500, got ${gameState.animTime}`);
+
+      const rendered = await renderVideo(scenarioDir, runDir, {
+        fps: 30,
+        codec: 'h264',
+        narration: 'off',
+        signal: controller.signal,
+      });
+      const mp4Info = await stat(rendered.video);
+      assert.ok(mp4Info.size > 5000, `expected non-empty MP4, got ${mp4Info.size} bytes`);
+    } finally {
+      await rm(workDir, { recursive: true, force: true });
+    }
+  });
+});
+
+test('stepped capture restores owned animations on borrowed pages, scales playbackRate, and supports advanceUntil', async () => {
+  await withServer(async baseURL => {
+    const workDir = await mkdtemp(path.join(tmpdir(), 'stop-motion-stepped-borrowed-'));
+    const browser = await chromium.launch({ headless: true });
+    try {
+      const page = await browser.newPage({ viewport: { width: 640, height: 480 }, deviceScaleFactor: 1 });
+      await page.goto(baseURL);
+      // Set half-speed playbackRate and add a second already-paused animation to verify ownership rules.
+      await page.evaluate(() => {
+        const bar = document.getElementById('css-bar');
+        const mainAnim = document.getAnimations()[0];
+        mainAnim.playbackRate = 0.5;
+        mainAnim.currentTime = 0;
+        const pausedAnim = bar.animate([{ opacity: 1 }, { opacity: 0.5 }], { duration: 2000, iterations: Infinity });
+        pausedAnim.pause();
+        window.__testAnims = { mainAnim, pausedAnim };
+      });
+
+      const recipe = defineVideo({
+        captureMode: 'stepped',
+        stepAnimations: true,
+        captureFps: 30,
+        viewport: { width: 640, height: 480 },
+        ready: async () => {},
+        stepFrame: async (p, dtMs) => {
+          await p.evaluate(dt => window.__gameStep(dt), dtMs);
+        },
+        segments: [{ id: 'wait-for-sim' }],
+        run: async ({ page: p, video }) => {
+          await video.segment('wait-for-sim', async () => {
+            const steps = await video.advanceUntil(
+              () => p.evaluate(() => window.__gameState().frames >= 30),
+              { maxFrames: 60 },
+            );
+            assert.equal(steps, 30);
+          });
+        },
+      });
+
+      const controller = new AbortController();
+      await captureVideo(recipe, path.join(workDir, 'scenario'), {
+        recipeDir: workDir,
+        cacheDir: workDir,
+        narration: 'off',
+        signal: controller.signal,
+        existingPage: page,
+      });
+
+      const after = await page.evaluate(() => ({
+        mainState: window.__testAnims.mainAnim.playState,
+        mainTime: window.__testAnims.mainAnim.currentTime,
+        pausedState: window.__testAnims.pausedAnim.playState,
+        pausedTime: window.__testAnims.pausedAnim.currentTime,
+      }));
+      assert.equal(after.mainState, 'running', 'owned running animation must resume after capture');
+      assert.equal(after.pausedState, 'paused', 'previously paused animation must stay paused');
+      assert.equal(after.pausedTime, 0, 'previously paused animation must not advance');
+      // 30 frames * 33.333ms * 0.5 playbackRate = ~500ms (plus brief real time after resume).
+      assert.ok(after.mainTime >= 480 && after.mainTime < 900, `expected ~500ms at 0.5x playbackRate, got ${after.mainTime}`);
+    } finally {
+      await browser.close();
+      await rm(workDir, { recursive: true, force: true });
+    }
+  });
+});
+
+test('doctor advertises steppedCapture and video.advanceUntil capabilities', async () => {
+  const cli = path.resolve('bin/stop-motion-ui.mjs');
+  const { stdout } = await execFileAsync(process.execPath, [cli, 'doctor', '--host-page', '--codec', 'h264', '--json']);
+  const report = JSON.parse(stdout);
+  assert.equal(report.ok, true);
+  assert.ok(report.features.includes('steppedCapture'), 'doctor features must include steppedCapture');
+  assert.ok(report.features.includes('video.advanceUntil'), 'doctor features must include video.advanceUntil');
 });

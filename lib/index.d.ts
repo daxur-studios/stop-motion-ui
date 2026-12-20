@@ -202,6 +202,9 @@ export interface Video<TLocator = Locator> {
   moveTo(x: number, y: number): Promise<void>;
   /** Authored presentation time, not an application readiness condition. */
   hold(milliseconds: number): Promise<void>;
+  /** Advance frames (stepped or realtime) until predicate returns truthy, bounded by maxFrames and timeoutMs. */
+  advanceUntil(predicate: (page: Page) => Promise<unknown> | unknown,
+    options?: { maxFrames?: number; timeoutMs?: number }): Promise<number>;
 }
 export interface VideoContext { page: Page; video: Video; signal: AbortSignal }
 export interface VideoDefinition extends Omit<DemoDefinition, 'run' | 'seed'> {
@@ -224,6 +227,8 @@ export interface VideoDefinition extends Omit<DemoDefinition, 'run' | 'seed'> {
   captureMode?: VideoCaptureMode;
   /** Optional per-frame hook invoked in `'stepped'` mode before each screenshot with virtual `dtMs = 1000 / captureFps`. */
   stepFrame?: (page: Page, dtMs: number) => Promise<unknown> | unknown;
+  /** Whether `'stepped'` mode steps CSS/Web Animations via `document.getAnimations()`. Defaults to `true` on CLI-owned pages and `false` on borrowed `recordPage` pages. */
+  stepAnimations?: boolean;
   pointer?: { x: number; y: number };
   /** Optional Chromium launch settings for a game needing installed Chrome/WebGPU. Always headless. */
   browser?: { channel?: string; args?: string[] };
