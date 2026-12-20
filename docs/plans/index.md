@@ -30,3 +30,4 @@ tags: [plans, index]
 | [Guided interactive walkthroughs](/docs/plans/018_guided-walkthroughs.md) | archived | [ER 018](/docs/engineering-records/018_guided-walkthroughs.md) |
 | [Configurable local speech commands](/docs/plans/019_local-speech-commands.md) | archived | [ER 019](/docs/engineering-records/019_local-speech-commands.md) |
 | [Native ElevenLabs narration and offline preflight](/docs/plans/020_elevenlabs-narration.md) | archived | [ER 020](/docs/engineering-records/020_elevenlabs-narration.md) |
+| [Stepped virtual-clock video capture](/docs/plans/021_stepped-capture.md) | planned | [ER 021](/docs/engineering-records/021_stepped-capture.md) |
