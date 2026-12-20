@@ -1,0 +1,41 @@
+---
+type: EngineeringRecord
+title: "Stepped virtual-clock video capture"
+description: "Dated decisions, findings and evidence for Stepped virtual-clock video capture."
+timestamp: 2026-12-20T00:00:00Z
+tags: [engineering-records]
+record_id: er-021
+scope_history_schema: 1
+plans:
+  - /docs/plans/021_stepped-capture.md
+performance: []
+---
+
+# Engineering Record 021: Stepped virtual-clock video capture
+
+Plan: [PLAN-021](/docs/plans/021_stepped-capture.md).
+
+## 2026-12-20 — Starting
+
+**Goal.** Add `captureMode: 'stepped'` and `stepFrame(page, dtMs)` to `stop-motion-ui` so games (e.g. `triangular-engine`'s `EngineService.stepFrame(dtMs)`) and CSS-animated UIs record deterministic 30 fps 1× MP4s without real-time frame drops or `--exclusive` queue locks.
+
+**Open decisions and assumptions.** See the current scoped review in [the plan](/docs/plans/021_stepped-capture.md).
+
+**Checks.** Record commands and observable outcomes. Keep functional, performance and human visual evidence distinct.
+
+## History
+
+### 2026-12-20 — Prototype, deadlock finding, real-scene proof, and confirmation
+
+- **Decision (virtual clock without `page.clock.pauseAt`):** First prototype installed Playwright's `page.clock.pauseAt()`, which froze Chromium's `requestAnimationFrame` and deadlocked Playwright's own `page.screenshot()` / `locator.waitFor()` calls. Removed `page.clock.pauseAt()` and stepped Stop Motion UI's own virtual clock (`virtualMs`), CSS Web Animations (`document.getAnimations()`), and the recipe's `stepFrame(page, dtMs)` hook directly.
+- **Functional check (prototype):** `node --test tests/stepped-capture.test.mjs` passed (`virtual=4.18s`, `frames=128`, `maxGap=33.3ms`, playable H.264 MP4, guided continuity check passed). `tests/guided.test.mjs` (8/8) and `tests/continuous.test.mjs` (5/5) passed unchanged.
+- **Real-scene proof (`triangular-engine` `/offline-render-lab`):** Recorded a 20.0s narrated 1280×720 30 fps H.264 + AAC demo in a `--parallel --gpu` queue slot (`ae queue run --parallel --gpu --short`): 602 stepped frames, `maxFrameGapMs: 33.3`, `captureWallSeconds: 22.49` (including Kokoro TTS + Chrome startup), `renderWallSeconds: 8.4`, 968 KB MP4.
+- **Human visual acceptance:** Embedded MP4 shared with Bruno; Bruno confirmed (`conf, proceed`) to formalize and land on `main`.
+- **Full suite verification:** `ae queue run --parallel --label "stop-motion-ui full test suite" -- npm test` passed (`44/44` tests across 17 files, 56.5s), and `triangular docs records check --root .` passed (`OK: 21 mapped and 0 legacy plan(s)`).
+
+## Scope history
+
+<!-- tri:scope-history -->
+<!-- tri:scope-baseline state="unconfirmed" -->
+<!-- /tri:scope-baseline -->
+<!-- /tri:scope-history -->

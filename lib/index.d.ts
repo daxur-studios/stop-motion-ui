@@ -184,7 +184,10 @@ export interface VideoSegment {
   /** Sequential multi-turn dialogue for this segment. Exclusive with `narration` and `audio`. */
   dialogue?: DialogueTurn[];
 }
+export type VideoCaptureMode = 'realtime' | 'stepped';
 export interface Video<TLocator = Locator> {
+  /** Current capture clock in seconds (virtual seconds in `stepped` mode, epoch seconds in `realtime` mode). */
+  now?(): number;
   /** Run every declared segment once, in order. Always await this call. */
   segment(id: string, run: () => Promise<unknown>): Promise<void>;
   /** Run a declared 1x segment with a tracking cue, through its narration hold. */
@@ -217,6 +220,10 @@ export interface VideoDefinition extends Omit<DemoDefinition, 'run' | 'seed'> {
   turnPauseMs?: number;
   /** Maximum source sample rate, 1–30. Default 30 for guided steps, 24 for manual segments. */
   captureFps?: number;
+  /** Frame timing mode: `'realtime'` (default CDP screencast) or `'stepped'` (virtual clock, deterministic frames). */
+  captureMode?: VideoCaptureMode;
+  /** Optional per-frame hook invoked in `'stepped'` mode before each screenshot with virtual `dtMs = 1000 / captureFps`. */
+  stepFrame?: (page: Page, dtMs: number) => Promise<unknown> | unknown;
   pointer?: { x: number; y: number };
   /** Optional Chromium launch settings for a game needing installed Chrome/WebGPU. Always headless. */
   browser?: { channel?: string; args?: string[] };
