@@ -1,43 +1,21 @@
 ---
-type: Plan
-title: "Native ElevenLabs narration and offline preflight"
-description: "Implementation goals and acceptance criteria."
-timestamp: 2026-12-20T00:00:00Z
-tags: [engineering-records]
-record: /docs/engineering-records/020_elevenlabs-narration.md
-map_schema: 1
+map_schema: "1"
 document_id: plan-020
-initiative_id: "elevenlabs-narration"
-performance: []
+record_id: er-020
+type: Plan
+status: archived
+archived_commit: "5e90c90"
+archived_date: "2026-12-20"
+title: "Native ElevenLabs narration and offline preflight"
+initiative_id: elevenlabs-narration
+record: /docs/engineering-records/020_elevenlabs-narration.md
+outcome: "Enable opt-in ElevenLabs voiceovers through the package API without a new CLI, dependency or change to the default provider. Keep setup in a separate skill reference. Live paid synthesis and publishing are out of scope."
 ---
+# [Archived] Native ElevenLabs narration and offline preflight
 
-# Plan 020: Native ElevenLabs narration and offline preflight
+> **This plan has been archived.** The full historical document is preserved in git at commit `5e90c90`.
+> - View original: `git show 5e90c90:docs/plans/020_elevenlabs-narration.md`
+> - Restore pair: `triangular docs unarchive docs/plans/020_elevenlabs-narration.md`
 
-Status: **completed locally**. Evidence and decisions: [ER 020](/docs/engineering-records/020_elevenlabs-narration.md).
-
-<!-- tri:scope -->
-
-## Intended outcome
-
+## Summary & Outcome
 Enable opt-in ElevenLabs voiceovers through the package API without a new CLI, dependency or change to the default provider. Keep setup in a separate skill reference. Live paid synthesis and publishing are out of scope.
-
-## Phases and acceptance
-
-- **speech** — Accept a voice ID and environment key. Acceptance: local preflight detects missing configuration before continuous capture, silent runs skip the service and a simulated API response reaches the MP4.
-- **adoption** — Document adoption. Acceptance: the package ships the skill link, separate setup guide and public types.
-
-<!-- /tri:scope -->
-
-## Current phase status
-
-| Phase    | State   |
-| -------- | ------- |
-| speech | done |
-| adoption | done |
-
-<!-- tri:review version="1" scope-hash="fd17e75bfbe094896eb1a45afc7253d5957f330d42f26ab7af92ac49d91a8a41" reviewed="2026-12-20" reviewer="agent" -->
-<!-- /tri:review -->
-
-## Delivery progress
-
-The adapter, preflight and package guide passed offline checks. See the linked Engineering Record for limitations.
