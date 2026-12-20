@@ -287,6 +287,10 @@ export function recordPage<P extends HostPage>(page: P,
 }>;
 
 export interface FlickerCheckOptions {
+  /** Also scan for compact disappearing details. */
+  regions?: boolean;
+  /** Write motion-aligned PNG triplets here when regions is enabled. */
+  evidenceDir?: string;
   /** Target width for fast CPU scan (default 640, capped at source width). */
   analysisWidth?: number;
   /** Minimum max-channel RGB jump (0–255) on both A->B and B->A transitions (default 8). */
@@ -310,6 +314,17 @@ export interface FlickerSpike {
 }
 
 export interface FlickerCheckResult {
+  verdict?: 'review' | 'inconclusive' | 'no-alerts';
+  suggestions?: string[];
+  limitations?: string;
+  local?: {
+    candidates: number;
+    regions: Array<{
+      index: number; timeSeconds: number; dx: number; dy: number;
+      score: number; solid: number; pixels: number; evidence: string | null;
+      bbox: { x: number; y: number; width: number; height: number };
+    }>;
+  };
   ok: true;
   video: string;
   fps: number;
