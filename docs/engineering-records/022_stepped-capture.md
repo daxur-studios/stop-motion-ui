@@ -4,16 +4,16 @@ title: "Stepped virtual-clock video capture"
 description: "Dated decisions, findings and evidence for Stepped virtual-clock video capture."
 timestamp: 2026-12-20T00:00:00Z
 tags: [engineering-records]
-record_id: er-021
+record_id: er-022
 scope_history_schema: 1
 plans:
-  - /docs/plans/021_stepped-capture.md
+  - /docs/plans/022_stepped-capture.md
 performance: []
 ---
 
-# Engineering Record 021: Stepped virtual-clock video capture
+# Engineering Record 022: Stepped virtual-clock video capture
 
-Plan: [PLAN-021](/docs/plans/021_stepped-capture.md).
+Plan: [PLAN-022](/docs/plans/022_stepped-capture.md).
 
 ## 2026-12-20 — Starting
 

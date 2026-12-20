@@ -34,6 +34,7 @@ const usage = `Usage: stop-motion-ui <doctor|run|capture|render|check-flicker> [
   --timeout-ms <ms>         Whole job limit; default 600000 (10 minutes).
   --keep-source             Retain continuous run frames for later rerendering.
   --check-flicker           Run opt-in A->B->A flicker QA pass after MP4 render.
+  --regions                 Include local disappearance review (implies --check-flicker on run/render).
   --min-jump <1-255>        Flicker min RGB jump threshold (default 8).
   --fail-percent <0-100>    Flicker peak frame % threshold (default 1.0).
   --json                    One result object on stdout; logs on stderr.
@@ -55,7 +56,7 @@ async function main() {
     out: { type: 'string' }, narration: { type: 'string' }, fps: { type: 'string' }, codec: { type: 'string' },
     format: { type: 'string' }, 'gif-cursor-frames': { type: 'string' }, 'host-page': { type: 'boolean' },
     json: { type: 'boolean' }, help: { type: 'boolean' }, 'timeout-ms': { type: 'string' }, 'keep-source': { type: 'boolean' },
-    'check-flicker': { type: 'boolean' }, 'min-jump': { type: 'string' }, 'fail-percent': { type: 'string' },
+    regions: { type: 'boolean' }, 'check-flicker': { type: 'boolean' }, 'min-jump': { type: 'string' }, 'fail-percent': { type: 'string' },
   } });
   const [action, input] = positionals;
   if (values.help || action === 'help' || !action) { console.log(usage); return; }
@@ -130,12 +131,13 @@ async function main() {
     }
     const result = { ok: Object.values(checks).every(c => c.ok), toolVersion: pkg.version,
       ...(hostPage && { browser: { owner: 'host', required: 'chromium', checked: false } }),
-      features: ['defineVideo', 'defineDemo', 'recordPage', 'guidedSteps', 'video.focus', 'video.drag', 'demo.focus', 'fitSeconds', 'dialogue', 'kokoroSpeech', 'cliSpeech', 'elevenLabsSpeech', 'reviewFrames', 'gif', 'checkFlicker'],
+      features: ['defineVideo', 'defineDemo', 'recordPage', 'guidedSteps', 'video.focus', 'video.drag', 'demo.focus', 'fitSeconds', 'dialogue', 'kokoroSpeech', 'cliSpeech', 'elevenLabsSpeech', 'reviewFrames', 'gif', 'checkFlicker', 'flickerRegions'],
       defaults: { captureFps: defaultCaptureFps, guidedCaptureFps: 30, fps: 30, codec: 'hevc' }, checks };
     printResult(result, values.json);
     if (!result.ok) process.exitCode = 1;
     return;
   }
+  if (values.regions) values['check-flicker'] = true;
   if (action === 'check-flicker') {
     stage = 'check-flicker';
     if (!input || positionals.length !== 2) throw new Error(usage);
@@ -145,6 +147,8 @@ async function main() {
     const flickerOptions = {
       signal,
       ...(heatmapPath && { heatmapPath }),
+      regions: values.regions,
+      evidenceDir: heatmapPath && path.dirname(heatmapPath),
       ...(values['min-jump'] !== undefined && { minJump: Number(values['min-jump']) }),
       ...(values['fail-percent'] !== undefined && { failPercent: Number(values['fail-percent']) }),
     };
@@ -213,6 +217,8 @@ async function main() {
       rendered.flicker = await checkFlicker(rendered.video, {
         heatmapPath: path.join(runDir, 'flicker-heatmap.png'),
         onlyWriteHeatmapOnFlicker: true,
+        regions: values.regions,
+        evidenceDir: runDir,
         ...(values['min-jump'] !== undefined && { minJump: Number(values['min-jump']) }),
         ...(values['fail-percent'] !== undefined && { failPercent: Number(values['fail-percent']) }),
         signal,

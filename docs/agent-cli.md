@@ -47,7 +47,26 @@ node ./node_modules/@daxur-studios/stop-motion-ui/bin/stop-motion-ui.mjs render 
 node ./node_modules/@daxur-studios/stop-motion-ui/bin/stop-motion-ui.mjs check-flicker artifacts/videos/save-project/run-ABC/demo.mp4 --out artifacts/videos/save-project/run-ABC --json
 ```
 
-Use `check-flicker <video.mp4>` (or pass `--check-flicker` to `run` / `render`) to run a fast, deterministic 3-frame `A→B→A` oscillation pass that flags terrain z-fighting and frame flashes without false-triggering on smooth camera motion. When flicker exceeds `--fail-percent` (default `1.0%` of the frame), it reports the peak frame, timestamp, bounding box, and writes `flicker-heatmap.png` if `--out` or `--check-flicker` is supplied.
+### Verify an MP4 before sharing
+
+When doctor advertises `flickerRegions`, add `--regions` to MP4 `run` or `render` for automatic offline verification. Read `result.json` → `flicker.verdict`. To review an existing file, use a fresh evidence directory and read the top-level verdict.
+
+```sh
+node ./node_modules/@daxur-studios/stop-motion-ui/bin/stop-motion-ui.mjs check-flicker demo.mp4 --regions --out artifacts/videos/check-01 --json
+```
+
+- Hold on `review` or `inconclusive`. Inspect the peak and open each `local.regions[].evidence` PNG. Rows show aligned before, middle and after crops. The box uses analysis pixels. Check the source at `timeSeconds` and compare with intended behavior. Correct and rerender, or explain a deliberate change. A successful CLI exit means the scan ran. Even `no-alerts` leaves visual and narration review to the author.
+- The original `--check-flicker` and plain `check-flicker` measure global reversals. `flickerDetected`, `--min-jump` and `--fail-percent` refer only to that check. A small change can disappear below the default 1% threshold. A UI transition can exceed it.
+- `--regions` includes that check and ranks up to eight local disappearances. Counts are overlapping candidate windows before suppression. Scores rank samples within a clip. They are not probabilities. The scan uses consecutive decoded frames at up to 640 px wide and estimates times from average fps. Expect misses at borders, during fast motion, on fine, low-contrast or multi-frame defects, or when a defect only appears for one frame. Intentional blinks can trigger review.
+
+For a script that exits 1 on review or insufficient coverage, run the [review example](../examples/review-regions.mjs) instead of scanning twice. It writes a new report directory. Two arguments keep the check offline.
+
+```sh
+node examples/review-regions.mjs demo.mp4 artifacts/videos/check
+node examples/review-regions.mjs demo.mp4 artifacts/videos/check /path/to/decision-cli.mjs game-3d estimate
+```
+
+The optional adapter expects a trusted Node CLI with Gemini Decisions' `decide <file> --json` interface and `game-3d` or `ui-demo` presets. Use `estimate` for dry runs. Only use `send` with upload and spending authorization. It sends the entire MP4 through the provider's normal media handling, then up to three PNGs (highest score, earliest and latest retained samples, deduplicated). The CLI owns proxying, credentials, budget and duplicate guards. Check `provider` for completion and `calls` for actual coverage. Any defect or incomplete call holds delivery. A favorable answer cannot clear a local alert.
 
 `run` captures and renders; `capture` retains a scenario; `render` needs only that scenario. Put new outputs under gitignored `artifacts/videos/<topic>/` in the consuming repository; without `--out`, the CLI defaults to `artifacts/videos/stop-motion/`. Each invocation creates an isolated `run-*` folder beneath `--out`, preserving earlier evidence and authored inputs. These files do not automatically expire. For render only, `--out <new.mp4>` also copies the video to that exact path and refuses overwrite. JSON results identify artifacts and diagnostics. Failed jobs retain `result.json`, `run.log` and any captured `scenario/failure.png`.
 

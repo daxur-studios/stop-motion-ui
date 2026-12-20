@@ -30,4 +30,5 @@ tags: [engineering-records, index]
 | [Guided interactive walkthroughs](/docs/engineering-records/018_guided-walkthroughs.md) | [PLAN-018](/docs/plans/018_guided-walkthroughs.md) |
 | [Configurable local speech commands](/docs/engineering-records/019_local-speech-commands.md) | [PLAN-019](/docs/plans/019_local-speech-commands.md) |
 | [Native ElevenLabs narration and offline preflight](/docs/engineering-records/020_elevenlabs-narration.md) | [PLAN-020](/docs/plans/020_elevenlabs-narration.md) |
-| [Stepped virtual-clock video capture](/docs/engineering-records/021_stepped-capture.md) | [PLAN-021](/docs/plans/021_stepped-capture.md) |
+| [Local flicker verification](/docs/engineering-records/021_local-flicker.md) | [PLAN-021](/docs/plans/021_local-flicker.md) |
+| [Stepped virtual-clock video capture](/docs/engineering-records/022_stepped-capture.md) | [PLAN-022](/docs/plans/022_stepped-capture.md) |

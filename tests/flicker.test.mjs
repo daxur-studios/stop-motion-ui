@@ -90,13 +90,14 @@ test('checkFlicker ignores smooth motion and flags A->B->A frame flash with heat
     const cliOutDir = path.join(work, 'cli-out');
     const { stdout } = await execFileAsync(process.execPath, [
       CLI_PATH,
-      'check-flicker',
+      'check-flicker', '--regions',
       flashMp4,
       '--out', cliOutDir,
       '--json',
     ]);
     const parsed = JSON.parse(stdout.trim());
     assert.equal(parsed.ok, true);
+    assert.equal(parsed.verdict, 'review');
     assert.equal(parsed.flickerDetected, true);
     assert.equal(parsed.peakFrame.index, 7);
     assert.equal(parsed.heatmap, path.join(cliOutDir, 'flicker-heatmap.png'));
