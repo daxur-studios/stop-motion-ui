@@ -227,6 +227,8 @@ export interface VideoDefinition extends Omit<DemoDefinition, 'run' | 'seed'> {
   captureMode?: VideoCaptureMode;
   /** Optional per-frame hook invoked in `'stepped'` mode before each screenshot with virtual `dtMs = 1000 / captureFps`. */
   stepFrame?: (page: Page, dtMs: number) => Promise<unknown> | unknown;
+  /** In `'stepped'` mode, hold the page's own requestAnimationFrame loops once `ready` resolves and run one per captured frame. Needs no app hook. JS timers still run in real time. Recorder-owned pages only. */
+  stepPageFrames?: boolean;
   /** Whether `'stepped'` mode steps CSS/Web Animations via `document.getAnimations()`. Defaults to `true` on CLI-owned pages and `false` on borrowed `recordPage` pages. */
   stepAnimations?: boolean;
   pointer?: { x: number; y: number };
