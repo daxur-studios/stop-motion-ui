@@ -44,7 +44,7 @@ Plan: [PLAN-022](/docs/plans/022_stepped-capture.md).
 
 - **Decision (`stepPageFrames`):** Stepped capture only helped apps with a stepping hook. The opt-in setting holds the page's own `requestAnimationFrame` loops after `ready` and runs one per captured frame. Recorder and Playwright callbacks stay native, since holding those deadlocks capture. JS timers still run in real time.
 - **Trials:** Two real pages recorded in `--parallel --gpu` slots with no app changes and every frame gap 33 ms: Ribcage rotors (2,266 frames, 75.5 s video, 108 s capture job) and Mycelia boundaries (1,849 frames, 61.7 s video, about 143 s capture). Slower than real time; the limit was not profiled. Bruno accepted both videos.
-- **Finding (render hang, already on `main`):** The narrated FFmpeg graph used an endless `apad` cut by `atrim`. Looping the test's encode for 55 s on FFmpeg 8.1.1 hung 7 of 31 runs. With `apad=whole_dur=<output>` 0 of 128 hung. Fixed in `lib/render-video.mjs`. The screenshot renderer's separate `apad` with `-t` was not tested.
+- **Finding (render hang, already on `main`):** The narrated FFmpeg graph used an endless `apad` cut by `atrim`. Looping the test's encode for 55 s on FFmpeg 8.1.1 hung 7 of 31 runs. Bounding it with `apad=whole_dur` stopped the hangs but skipped the final silence in 31 of 281 runs (audio 1.88 s instead of 2 s). Mixing over an `anullsrc` track of the exact length gave 274 of 274 correct runs, so `lib/render-video.mjs` uses that, in the first clip's rate and channels to keep its level. The screenshot renderer's separate `apad` with `-t` was not tested.
 
 ## Scope history
 
