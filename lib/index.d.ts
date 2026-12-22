@@ -246,7 +246,7 @@ type HostPage = Pick<Page, 'isClosed' | 'viewportSize' | 'mouse' | 'waitForTimeo
 };
 
 type Target<P extends HostPage> = ReturnType<P['locator']> | ((page: P) => ReturnType<P['locator']>);
-type ResultCheck<P> = (page: P) => Promise<unknown>;
+type ResultCheck<P extends HostPage> = (page: P, video: Video<ReturnType<P['locator']>>) => Promise<unknown>;
 /** One spoken thought. A click or drag needs a check for the resulting app state. */
 export type GuidedStep<P extends HostPage = Page> =
   Pick<VideoSegment, 'id' | 'narration' | 'audio' | 'caption' | 'speaker'> &

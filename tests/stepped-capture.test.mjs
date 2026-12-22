@@ -255,3 +255,53 @@ test('doctor advertises steppedCapture and video.advanceUntil capabilities', asy
   assert.ok(report.features.includes('steppedCapture'), 'doctor features must include steppedCapture');
   assert.ok(report.features.includes('video.advanceUntil'), 'doctor features must include video.advanceUntil');
 });
+
+test('guided steps pass video to ready() so stepped recipes can use advanceUntil', async () => {
+  await withServer(async baseURL => {
+    const workDir = await mkdtemp(path.join(tmpdir(), 'stop-motion-stepped-guided-'));
+    try {
+      const recipe = defineVideo({
+        baseURL,
+        captureMode: 'stepped',
+        captureFps: 30,
+        viewport: { width: 640, height: 480 },
+        ready: async page => {
+          await page.goto('/');
+        },
+        stepFrame: async (page, dtMs) => {
+          await page.evaluate(dt => window.__gameStep(dt), dtMs);
+        },
+        steps: [
+          {
+            id: 'advance-via-ready',
+            target: page => page.locator('#boost'),
+            click: true,
+            label: 'Step via ready',
+            async ready(page, video) {
+              assert.equal(typeof video?.advanceUntil, 'function');
+              const before = await page.evaluate(() => window.__gameState().frames);
+              await video.advanceUntil(
+                () => page.evaluate(min => window.__gameState().frames >= min, before + 10),
+                { maxFrames: 30 },
+              );
+            },
+          },
+        ],
+      });
+
+      const controller = new AbortController();
+      const scenarioDir = path.join(workDir, 'scenario');
+      await captureVideo(recipe, scenarioDir, {
+        recipeDir: workDir,
+        cacheDir: workDir,
+        narration: 'off',
+        signal: controller.signal,
+      });
+      const recording = JSON.parse(await readFile(path.join(scenarioDir, 'recording.json'), 'utf8'));
+      assert.equal(recording.captureMode, 'stepped');
+      assert.ok(recording.frames.length >= 20, `expected >= 20 stepped frames, got ${recording.frames.length}`);
+    } finally {
+      await rm(workDir, { recursive: true, force: true });
+    }
+  });
+});
