@@ -131,7 +131,7 @@ async function main() {
     }
     const result = { ok: Object.values(checks).every(c => c.ok), toolVersion: pkg.version,
       ...(hostPage && { browser: { owner: 'host', required: 'chromium', checked: false } }),
-      features: ['defineVideo', 'defineDemo', 'recordPage', 'guidedSteps', 'video.focus', 'video.drag', 'video.advanceUntil', 'steppedCapture', 'stepPageFrames', 'demo.focus', 'fitSeconds', 'dialogue', 'kokoroSpeech', 'cliSpeech', 'elevenLabsSpeech', 'reviewFrames', 'gif', 'checkFlicker', 'flickerRegions'],
+      features: ['defineVideo', 'defineDemo', 'recordPage', 'guidedSteps', 'video.focus', 'video.drag', 'video.advanceUntil', 'steppedCapture', 'stepPageFrames', 'pointerPop', 'demo.focus', 'fitSeconds', 'dialogue', 'kokoroSpeech', 'cliSpeech', 'elevenLabsSpeech', 'reviewFrames', 'gif', 'checkFlicker', 'flickerRegions'],
       defaults: { captureFps: defaultCaptureFps, guidedCaptureFps: 30, fps: 30, codec: 'hevc' }, checks };
     printResult(result, values.json);
     if (!result.ok) process.exitCode = 1;

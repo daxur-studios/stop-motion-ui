@@ -52,6 +52,12 @@ Plan: [PLAN-022](/docs/plans/022_stepped-capture.md).
 - **Fix:** once frames are held, that first callback gets the stepped time. `tests/page-frames.test.mjs` covers fast and slow frames.
 - **Remaining limit:** code that calls `performance.now()` itself after an `await`, outside a frame, still reads real time.
 
+### 2026-12-23 — Pointer that pops in and out
+
+- **Request:** Bruno wants the mouse to guide attention in explainer videos, and to pop by scaling rather than fade, which is easier to miss.
+- **Decision:** opt-in `pointerPop`. Hidden until a pointer helper runs, then hidden again after resting. It scales around the tip, so aim never shifts. Stepped capture advances the pop itself, one frame at a time.
+- **Checks:** `tests/pointer-pop.test.mjs` 4 of 4 in stepped and realtime modes. Every test file ran in three groups; eight tests first failed because `npm test` creates `ignore/` and the files were run directly, then passed once it existed. Bruno has not yet reviewed the motion.
+
 ## Scope history
 
 <!-- tri:scope-history -->

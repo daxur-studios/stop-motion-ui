@@ -232,6 +232,8 @@ export interface VideoDefinition extends Omit<DemoDefinition, 'run' | 'seed'> {
   /** Whether `'stepped'` mode steps CSS/Web Animations via `document.getAnimations()`. Defaults to `true` on CLI-owned pages and `false` on borrowed `recordPage` pages. */
   stepAnimations?: boolean;
   pointer?: { x: number; y: number };
+  /** Hide the pointer until a pointer helper needs it, then pop it out after `idleMs` at rest (default 1200). `size` scales the arrow (default 1). */
+  pointerPop?: boolean | { idleMs?: number; size?: number };
   /** Optional Chromium launch settings for a game needing installed Chrome/WebGPU. Always headless. */
   browser?: { channel?: string; args?: string[] };
 }
