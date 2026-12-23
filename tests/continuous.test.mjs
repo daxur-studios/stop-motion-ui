@@ -168,6 +168,8 @@ test('continuous CLI retains real footage, retimes waits, pads speech, rerenders
     const silent = await invoke(['render', r.scenarioDir, '--out', out, '--fps', '12', '--codec', 'h264', '--narration', 'off']);
     assert.equal(silent.code, 0, JSON.stringify(silent.result));
     assert.equal(silent.result.captureMode, 'continuous-browser-page');
+    assert.equal(silent.result.sourceRetained, false);
+    await assert.rejects(access(path.join(r.scenarioDir, 'frames')), { code: 'ENOENT' });
     assert.equal(silent.result.media.streams.find(s => s.codec_type === 'video').codec_name, 'h264');
     assert.equal(silent.result.media.streams.some(s => s.codec_type === 'audio'), false);
     const second = await invoke(['capture', recipe, '--out', out]);

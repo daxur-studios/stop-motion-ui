@@ -32,7 +32,7 @@ const usage = `Usage: stop-motion-ui <doctor|run|capture|render|check-flicker> [
   --narration off|short|long Explicitly select silent video or supplied audio.
   --fps <1-60>              Default 30. --codec hevc|h264 (default hevc).
   --timeout-ms <ms>         Whole job limit; default 600000 (10 minutes).
-  --keep-source             Retain continuous run frames for later rerendering.
+  --keep-source             Retain continuous run/render frames for later rerendering.
   --check-flicker           Run opt-in A->B->A flicker QA pass after MP4 render.
   --regions                 Include local disappearance review (implies --check-flicker on run/render).
   --min-jump <1-255>        Flicker min RGB jump threshold (default 8).
@@ -224,10 +224,10 @@ async function main() {
         signal,
       });
     }
-    // Only remove frames from the scenario created by this successful run.
-    // Capture and explicit retention preserve rerenderable source material.
-    const sourceRetained = action !== 'run' || captureMode !== 'continuous-browser-page' || Boolean(values['keep-source']);
-    if (!sourceRetained) await rm(path.join(runDir, 'scenario', 'frames'), { recursive: true, force: true });
+    // Remove continuous source frames once a video is generated unless --keep-source is set.
+    // Capture preserves source material for a subsequent render.
+    const sourceRetained = action === 'capture' || captureMode !== 'continuous-browser-page' || Boolean(values['keep-source']);
+    if (!sourceRetained) await rm(path.join(scenarioDir, 'frames'), { recursive: true, force: true });
     let revision = null, dirty = null;
     try {
       revision = (await command('git', ['rev-parse', 'HEAD'], { cwd, signal })).stdout.trim();
