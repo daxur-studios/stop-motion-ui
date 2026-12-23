@@ -46,6 +46,12 @@ Plan: [PLAN-022](/docs/plans/022_stepped-capture.md).
 - **Trials:** Two real pages recorded in `--parallel --gpu` slots with no app changes and every frame gap 33 ms: Ribcage rotors (2,266 frames, 75.5 s video, 108 s capture job) and Mycelia boundaries (1,849 frames, 61.7 s video, about 143 s capture). Slower than real time; the limit was not profiled. Bruno accepted both videos.
 - **Finding (render hang, already on `main`):** The narrated FFmpeg graph used an endless `apad` cut by `atrim`. Looping the test's encode for 55 s on FFmpeg 8.1.1 hung 7 of 31 runs. Bounding it with `apad=whole_dur` stopped the hangs but skipped the final silence in 31 of 281 runs (audio 1.88 s instead of 2 s). Mixing over an `anullsrc` track of the exact length gave 274 of 274 correct runs, so `lib/render-video.mjs` uses that, in the first clip's rate and channels to keep its level. The screenshot renderer's separate `apad` with `-t` was not tested.
 
+### 2026-12-23 — New animations kept real time
+
+- **Finding (already on `main`):** with `stepPageFrames`, a callback the recorder had not seen before got a real timestamp, then stepped ones. Helpers that create a new callback per animation were too short or too long, depending on machine load. Three chained 300 ms animations took 13 frames at 60 ms real time per frame, and over 200 with no pause. About 30 is right.
+- **Fix:** once frames are held, that first callback gets the stepped time. `tests/page-frames.test.mjs` covers fast and slow frames.
+- **Remaining limit:** code that calls `performance.now()` itself after an `await`, outside a frame, still reads real time.
+
 ## Scope history
 
 <!-- tri:scope-history -->

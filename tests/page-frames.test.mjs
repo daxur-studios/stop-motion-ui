@@ -42,7 +42,7 @@ async function capture(overrides = {}) {
       },
       ...overrides,
     }), path.join(dir, 'scenario'), { recipeDir: dir, cacheDir: dir, narration: 'off', signal: new AbortController().signal });
-    result.recording = JSON.parse(await readFile(path.join(dir, 'scenario/recording.json'), 'utf8'));
+    if (result) result.recording = JSON.parse(await readFile(path.join(dir, 'scenario/recording.json'), 'utf8'));
     return result;
   } finally {
     server.close();
@@ -67,4 +67,26 @@ test('stepPageFrames runs an unmodified app loop once per captured frame', async
 
 test('stepPageFrames is refused in realtime mode', async () => {
   await assert.rejects(capture({ captureMode: 'realtime' }), /requires captureMode 'stepped'/);
+});
+
+test('chained animations take their own length in frames, however long each frame really takes', async () => {
+  for (const pause of [0, 60]) {
+    let frames;
+    await capture({
+      stepFrame: () => new Promise(resolve => setTimeout(resolve, pause)),
+      run: ({ page, video }) => video.segment('play', async () => {
+        await page.evaluate(() => {
+          // A fresh callback each time, started after an await, as most tween helpers do.
+          const tween = ms => new Promise(done => {
+            let start;
+            const step = now => { start ??= now; if (now - start < ms) requestAnimationFrame(step); else done(); };
+            requestAnimationFrame(step);
+          });
+          (async () => { for (let i = 0; i < 3; i++) await tween(300); window.tweened = true; })();
+        });
+        frames = await video.advanceUntil(() => page.evaluate(() => window.tweened), { maxFrames: 120 });
+      }),
+    });
+    assert.ok(frames >= 26 && frames <= 36, `900 ms should be about 30 frames, took ${frames} with ${pause} ms per frame`);
+  }
 });
