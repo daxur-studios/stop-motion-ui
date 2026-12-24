@@ -37,6 +37,21 @@ node ./node_modules/@daxur-studios/stop-motion-ui/bin/stop-motion-ui.mjs doctor 
 node ./node_modules/@daxur-studios/stop-motion-ui/bin/stop-motion-ui.mjs run demos/continuous.demo.mjs --out artifacts/videos/example --json
 ```
 
+## Quick reference
+
+Import all public helpers from `@daxur-studios/stop-motion-ui` (speech helpers: `kokoroSpeech`, `cliSpeech`, `elevenLabsSpeech`, `daxurSpeech`; both `kokoroSpeech` and `cliSpeech` live in `lib/cli-speech.mjs`, there is no `lib/kokoro*.mjs`). Check `lib/index.d.ts` or `docs/agent-cli.md` for types instead of reading `lib/` internals.
+
+| Call | Use |
+| --- | --- |
+| `video.click(locator)` | Glide to a visible main-frame locator and press (do not pass coordinates). |
+| `video.clickAt(x, y)` | Glide to viewport CSS pixels and press (e.g. projected canvas target). |
+| `video.moveTo(x, y)` | Glide pointer to viewport CSS pixels without pressing. |
+| `video.drag(src, dst \| { offset }, { beforeDrop })` | Drag between visible centers or by a CSS-pixel offset. |
+| `video.hold(ms)` | Authored presentation pause (not an app readiness wait). |
+| `video.advanceUntil((page) => ..., { maxFrames, timeoutMs })` | Advance frames in stepped mode until predicate returns truthy. |
+
+Check installed capabilities first: `node ./node_modules/@daxur-studios/stop-motion-ui/bin/stop-motion-ui.mjs doctor --json` (or `--host-page --json` for an existing Playwright page) and read `toolVersion` and `features` (e.g. `steppedCapture`, `pointerPop`, `checkFlicker`, `flickerRegions`).
+
 ## Capture and review
 
 For either video path, keep artifacts ignored and use paced input.
@@ -54,7 +69,7 @@ Assert the result and cue it wherever it appears. See [empty destinations and di
 - **Before scripting**, check control roles and observe changing state before, during and after the action in a trace or safe rehearsal. Base waits on values the app actually reports. Pass data to `page.waitForFunction` and put the comparison inside its browser callback.
 - **Plan the segments in order.** For a fleeting event, register a listener or start the wait before triggering it. Speech can extend the triggering segment past the event. Keep that segment short and narrate the outcome once confirmed. Assert the expected final value before holding the result.
 - **Review the MP4.** Check `result.json` and the contact sheet for errors and private details. Continuous `reviewFrames` samples only once per segment. Play or extract frames across transitions, midway through the final hold and just before the end. Verify the speed badge appears during acceleration and clears on return to 1×. Check the result and caption are current and fully visible. Revisit speech longer than five seconds without a clear visual reference.
-- **Prefer stepped capture for deterministic games and parallel GPU runs.** When `doctor --json` lists `steppedCapture` in `features` and the scene exposes a deterministic frame-stepper hook, set `captureMode: 'stepped'` and `stepFrame(page, dtMs)` on `defineVideo`, and use `video.advanceUntil(predicate, { maxFrames, timeoutMs })` (when `video.advanceUntil` is listed) for simulation-driven waits. Because each frame advances by exact `1000 / captureFps` ms on a virtual clock, stepper-driven frames avoid wall-clock drops under load and can share a parallel GPU slot when within resource limits. Caveats: wall-clock `setTimeout`/`setInterval` logic outside `stepFrame` still runs in real time, and `stepAnimations` defaults to `false` on borrowed `recordPage` pages (resuming owned animations on exit). Leave real-time wall-clock recipes on default `captureMode: 'realtime'`.
+- **Prefer stepped capture for deterministic games and parallel GPU runs.** When `doctor --json` lists `steppedCapture` in `features` and the scene exposes a deterministic frame-stepper hook, set `captureMode: 'stepped'` and `stepFrame(page, dtMs)` on `defineVideo`, and use `video.advanceUntil(predicate, { maxFrames, timeoutMs })` (when `video.advanceUntil` is listed) for simulation-driven waits. Because each frame advances by exact `1000 / captureFps` ms on a virtual clock, stepper-driven frames avoid wall-clock drops under load and can default to a parallel GPU queue slot (e.g. `--parallel --gpu` instead of `--exclusive`, unless the run is a timing or needs the machine to itself). Caveats: wall-clock `setTimeout`/`setInterval` logic outside `stepFrame` still runs in real time, and `stepAnimations` defaults to `false` on borrowed `recordPage` pages (resuming owned animations on exit). Leave real-time wall-clock recipes on default `captureMode: 'realtime'`.
 - **Check for flicker or z-fighting (opt-in, MP4 only).** For 3D/WebGL or rapid-motion captures, check `doctor --json` for `checkFlicker` in `features` (if absent on an older install, skip it and do not pass `--check-flicker`). Pass `--check-flicker` to MP4 `run`/`render`, or run `check-flicker <video.mp4> [--out <dir|heatmap.png>] --json`. Read `flickerDetected` from the JSON (exit code is 0 even when flagged) and inspect any flagged frame and `flicker-heatmap.png` (written only when `flickerDetected` is true on `run`/`render`). Treat this `A→B→A` oscillation pass as a heuristic: fast intentional motion can false-positive, and a clean result does not prove zero z-fighting.
 - **Hand off the tested command** with its directory and required environment variable names. Omit secrets. If a PowerShell wrapper requires a separator, quote `'--'` once before the child command. Only repeat a run when safe and authorized. Say what you verified, what you sampled and what still needs human review.
 
