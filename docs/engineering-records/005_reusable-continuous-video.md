@@ -45,6 +45,13 @@ Append dated findings, decisions, scope changes and verification. Do not erase e
 
 **Review and boundary.** Inspected the source contact sheet, a full frame and six decoded final-video segment samples: badges, captions, focus box, follow view and victory are present. This does not establish continuous-motion or listening quality of the new export; deliver it for owner playback. The packaged skill documents mode choice, awaited input, readiness, speech, rerendering and chat delivery. Generic testing result-artifact attachment, iframe/drag/keyboard helpers, registry publication and upgrading other existing consumers remain outside this completed extraction. Keep the full Plan/ER pair until maintainer commit before CLI archival.
 
+## 2026-12-26 — Slow encodes are no longer stopped at two minutes
+
+- **Finding:** an 89 s H.264 render on a busy machine was killed at exactly 120 s, twice. The helper that runs FFmpeg has a default limit of 120 s, and the encode never replaced it, so `--timeout-ms` could only shorten it. The killed FFmpeg still held the work folder, so cleanup failed with `EBUSY` and that error replaced the real one.
+- **Fix:** both renderers use `encodeVideo`, which stops only after 120 s without a new frame. `--timeout-ms` bounds the whole job. The stall limit stays because FFmpeg has hung before (see ER 022) and `recordPage` hosts may set no deadline. A stopped process must close before its error is reported, and failed cleanup is logged instead of thrown.
+- **Unchanged:** other FFmpeg calls (audio mix, review frames, probing) keep the 120 s limit.
+- **Checks:** a paced HEVC encode ran 167 s with the default limit and finished. `tests/encode-limit.test.mjs` passes 5 of 5, and its encode case fails with the fix removed. Every test file ran in three parallel groups on a loaded machine; `continuous` and `workflow` failed there (two 120 s test timeouts, one pointer-timing check) and passed when rerun alone.
+
 ## Scope history
 
 <!-- tri:scope-history -->
