@@ -1,4 +1,27 @@
 import type { Page, Locator } from 'playwright';
+/** Register this object by name in the browser before calling recordCanvas. */
+export interface CanvasDriver {
+  canvas: HTMLCanvasElement;
+  /** Draw the full frame, including UI. timeMs is the end of this simulation interval. */
+  step(frame: { index: number; fps: number; timeMs: number; dtMs: number }): void | Promise<void>;
+}
+/** ASAP capture on a prepared Chromium page. Omit maxSpeed to run without pacing. */
+export function recordCanvas(page: Page, options: {
+  driver: string;
+  /** New MP4 path. Existing files are preserved. */
+  video: string;
+  frames: number;
+  fps?: number;
+  maxSpeed?: number;
+  bitrate?: number;
+  audio?: string;
+  signal?: AbortSignal;
+}): Promise<{
+  video: string; frames: number; fps: number; durationMs: number;
+  captureMs: number; totalMs: number; captureSpeed: number; speed: number;
+  stepMs: number; waitMs: number;
+}>;
+
 export interface StepOptions {
   /** Stable unique ID; used in diagnostics and audio asset filenames. */
   id: string;

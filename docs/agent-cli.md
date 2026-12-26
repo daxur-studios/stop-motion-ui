@@ -183,6 +183,36 @@ Optional settings: `viewport` (default 1280×800), `pointer: { x, y }` (default 
 
 **Pointer that pops in and out:** set `pointerPop: true` when the pointer guides attention rather than operating the app. It stays hidden until `moveTo`, `click`, `clickAt` or `drag`, pops in with a small overshoot (0.32 s), and pops out after resting 1.2 s of footage. Actions closer together keep it visible. Tune with `pointerPop: { idleMs: 1300, size: 1.7 }`; a larger arrow reads better on a phone. The pop scales around the tip, so the aim never shifts. Avoid it with `anchor: 'cursor'` presenters, which would hang below a hidden pointer. Check `doctor --json` for `pointerPop`; older installs ignore the setting.
 
+### ASAP canvas recording
+
+Check for `recordCanvas` in doctor features. Use this separate host API when the application can step its simulation and draw the complete frame to one canvas. A prepared Chromium page registers a driver. This example assumes the host supplies a game with a fixed-step clock and a render method.
+
+```js
+import { recordCanvas } from '@daxur-studios/stop-motion-ui';
+
+await page.evaluate(() => {
+  const game = window.game;
+  window.movie = {
+    canvas: game.canvas,
+    async step({ index, fps, timeMs }) {
+      await game.advanceToTick(Math.round((index + 1) * 60 / fps));
+      game.renderWithHud(timeMs);
+    },
+  };
+});
+const result = await recordCanvas(page, {
+  driver: 'movie', frames: 288, fps: 24, video: 'artifacts/videos/drop/take.mp4',
+  // maxSpeed: 4, audio: 'narration.wav',
+});
+console.log(result.captureSpeed, result.speed);
+```
+
+Omit `maxSpeed` for ASAP. A positive cap paces average capture from the start and never changes playback. The first step advances one interval and gets index zero. Each frame gets a presentation timestamp of index / fps seconds. Keep the host's normal loop paused. Resolve each step after the worker and UI are ready, with the rendered pixels still available. The recorder waits for the encoder when needed. A slow host simply takes longer. The caller owns readiness, cancellation of stalled host steps, restoring the app and closing the browser. An optional AbortSignal is checked between batches and passed to media tools.
+
+Only canvas pixels are recorded. Composite any Angular elements or other overlays into the canvas and seek animations using the supplied time. For arbitrary DOM, cursor actions or guided segments keep using stepped capture. The existing playback settings are unchanged.
+
+Use a secure context with WebCodecs H.264 and modern Chromium, an even-sized canvas, FFmpeg and FFprobe. The output must be a new local MP4 path on a filesystem supporting hard links. Defaults are 24 fps (integer 1–60) and 4,000,000 bits/s. Optional local audio starts at zero and is trimmed to the video. Run regional review separately. The result reports elapsed milliseconds for capture including transfer (`captureMs`), host steps within it (`stepMs`), pacing waits (`waitMs`) and through MP4 verification (`totalMs`). Speeds divide playback duration by capture and total times respectively. Page startup, preparing narration and offline review are separate.
+
 ### Focus and drag
 
 Check `doctor --json` for `video.focus`, `video.drag` and `demo.focus`. Older installs may lack them. Try the [flight recipe](../examples/flight.video.mjs) with [flight.html](../examples/flight.html) beside it. Use the standalone commands above with the new recipe path and `--narration off` first. The narrated version uses local Kokoro.

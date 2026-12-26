@@ -247,12 +247,13 @@ test('stepped capture restores owned animations on borrowed pages, scales playba
   });
 });
 
-test('doctor advertises steppedCapture and video.advanceUntil capabilities', async () => {
+test('doctor advertises steppedCapture, recordCanvas and video.advanceUntil capabilities', async () => {
   const cli = path.resolve('bin/stop-motion-ui.mjs');
   const { stdout } = await execFileAsync(process.execPath, [cli, 'doctor', '--host-page', '--codec', 'h264', '--json']);
   const report = JSON.parse(stdout);
   assert.equal(report.ok, true);
   assert.ok(report.features.includes('steppedCapture'), 'doctor features must include steppedCapture');
+  assert.ok(report.features.includes('recordCanvas'));
   assert.ok(report.features.includes('video.advanceUntil'), 'doctor features must include video.advanceUntil');
 });
 
