@@ -90,3 +90,25 @@ test('chained animations take their own length in frames, however long each fram
     assert.ok(frames >= 26 && frames <= 36, `900 ms should be about 30 frames, took ${frames} with ${pause} ms per frame`);
   }
 });
+
+test('promise work from one callback runs before the next callback in the same frame, as in a browser', async () => {
+  let order;
+  await capture({
+    run: ({ page, video }) => video.segment('play', async () => {
+      await page.evaluate(() => {
+        window.order = [];
+        // Requested from inside the app's own loop, so both are held for the same stepped frame.
+        const { push } = log;
+        log.push = entry => {
+          log.push = push;
+          requestAnimationFrame(() => { order.push('first'); queueMicrotask(() => order.push('first settled')); });
+          requestAnimationFrame(() => order.push('second'));
+          return log.push(entry);
+        };
+      });
+      await video.hold(200);
+      order = await page.evaluate(() => window.order);
+    }),
+  });
+  assert.deepEqual(order, ['first', 'first settled', 'second']);
+});

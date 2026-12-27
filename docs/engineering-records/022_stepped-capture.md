@@ -64,3 +64,10 @@ Plan: [PLAN-022](/docs/plans/022_stepped-capture.md).
 <!-- tri:scope-baseline state="unconfirmed" -->
 <!-- /tri:scope-baseline -->
 <!-- /tri:scope-history -->
+
+### 2026-12-27 — False Angular errors in long stepped takes
+
+- **Finding:** `step()` ran every held callback in one go. A browser settles promise work between callbacks. Angular's own scheduler is one of those callbacks, so without the pause it counted the app's normal per-frame updates as endless ones and logged NG0103 about every 100 frames. The recorder then refused the take. A consuming game gave none in 500 normal frames.
+- **Fix:** `step()` is async and yields once between callbacks. Drivers that call it directly should await it.
+- **Checks:** the new case in `tests/page-frames.test.mjs` fails without the fix and passes with it. The 0.5x `playbackRate` case in `tests/stepped-capture.test.mjs` failed both with and without the fix on a fully loaded computer, then passed twice with it, so it depends on load.
+- **Regression comparison:** six recorder tests that failed on a loaded computer ran twice on the old and new code, alternating. With the fix, four passed both times. `continuous CLI retains real footage` and `real capture, cached audio` failed every run on both, so they were failing before this change and are still open. The consuming game then ran 500 stepped frames with no NG0103.
