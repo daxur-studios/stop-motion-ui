@@ -13,7 +13,7 @@ performance: []
 
 # Plan 023: ASAP canvas recording
 
-Status: **in review**. Evidence and decisions: [ER 023](/docs/engineering-records/023_asap-canvas.md).
+Status: **implemented**. Evidence and decisions: [ER 023](/docs/engineering-records/023_asap-canvas.md).
 
 <!-- tri:scope -->
 

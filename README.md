@@ -2,6 +2,8 @@
 
 Record a Playwright walkthrough of an HTML app or a browser game. The agent delivers a small MP4 with a paced pointer, captions, optional narration and labeled fast-forward segments. Recipients play the file directly.
 
+For games with a fixed-step clock and a complete canvas frame, start with [ASAP capture](docs/agent-cli.md#asap-canvas-recording). `recordCanvas` records as fast as the simulation and encoder allow while preserving normal playback.
+
 For narrated interactive UIs, start with [guided steps](docs/agent-cli.md#guided-steps) in 0.5.0 or later. Check for `guidedSteps` in doctor features first. On a prepared Chromium page with a speech provider and two locators, give the recorder the action and its observable result.
 
 ```js

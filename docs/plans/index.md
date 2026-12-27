@@ -32,4 +32,4 @@ tags: [plans, index]
 | [Native ElevenLabs narration and offline preflight](/docs/plans/020_elevenlabs-narration.md) | archived | [ER 020](/docs/engineering-records/020_elevenlabs-narration.md) |
 | [Local flicker verification](/docs/plans/021_local-flicker.md) | active | [ER 021](/docs/engineering-records/021_local-flicker.md) |
 | [Stepped virtual-clock video capture](/docs/plans/022_stepped-capture.md) | implemented | [ER 022](/docs/engineering-records/022_stepped-capture.md) |
-| [ASAP canvas recording](/docs/plans/023_asap-canvas.md) | in review | [ER 023](/docs/engineering-records/023_asap-canvas.md) |
+| [ASAP canvas recording](/docs/plans/023_asap-canvas.md) | implemented | [ER 023](/docs/engineering-records/023_asap-canvas.md) |

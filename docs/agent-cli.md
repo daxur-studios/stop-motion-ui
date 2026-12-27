@@ -1,5 +1,7 @@
 # Agent video demos
 
+**Recording a game faster than real time?** Prefer [ASAP canvas recording](#asap-canvas-recording) when the host can step the scene and draw every visible layer into one canvas. For DOM overlays outside the canvas or scripted pointer actions, keep stepped capture. Existing scripts stay on their selected path.
+
 For narrated interactive UIs, use [guided steps](#guided-steps). For an existing Playwright suite, start with [setup](#setup) and [record the host page](#existing-playwright-tests). For an independent browser session, use a [standalone recipe](#standalone-commands).
 
 ## Setup
@@ -210,6 +212,26 @@ console.log(result.captureSpeed, result.speed);
 Omit `maxSpeed` for ASAP. A positive cap paces average capture from the start and never changes playback. The first step advances one interval and gets index zero. Each frame gets a presentation timestamp of index / fps seconds. Keep the host's normal loop paused. Resolve each step after the worker and UI are ready, with the rendered pixels still available. The recorder waits for the encoder when needed. A slow host simply takes longer. The caller owns readiness, cancellation of stalled host steps, restoring the app and closing the browser. An optional AbortSignal is checked between batches and passed to media tools.
 
 Only canvas pixels are recorded. Composite any Angular elements or other overlays into the canvas and seek animations using the supplied time. For arbitrary DOM, cursor actions or guided segments keep using stepped capture. The existing playback settings are unchanged.
+
+**For WebGL with a changing HUD**, try drawing both layers onto a separate 2D output canvas. In the BSP drop test this reduced time waiting for the encoder. Cache the static UI until the displayed values change. Draw moving parts at each frame's simulation time. Compare with direct capture on the target machine.
+
+```js
+// In the page. Both source canvases have the same pixel dimensions.
+const output = document.createElement('canvas');
+output.width = game.canvas.width;
+output.height = game.canvas.height;
+const ctx = output.getContext('2d', { alpha: false });
+window.movie = {
+  canvas: output,
+  async step({ index, fps, timeMs }) {
+    await game.advanceToTick(Math.round((index + 1) * 60 / fps));
+    await hud.drawAt(timeMs);
+    game.render();
+    ctx.drawImage(game.canvas, 0, 0);
+    ctx.drawImage(hud.canvas, 0, 0);
+  },
+};
+```
 
 Use a secure context with WebCodecs H.264 and modern Chromium, an even-sized canvas, FFmpeg and FFprobe. The output must be a new local MP4 path on a filesystem supporting hard links. Defaults are 24 fps (integer 1–60) and 4,000,000 bits/s. Optional local audio starts at zero and is trimmed to the video. Run regional review separately. The result reports elapsed milliseconds for capture including transfer (`captureMs`), host steps within it (`stepMs`), pacing waits (`waitMs`) and through MP4 verification (`totalMs`). Speeds divide playback duration by capture and total times respectively. Page startup, preparing narration and offline review are separate.
 

@@ -35,6 +35,14 @@ BSP used the last successful Angular 22.3.4 Small Worlds build, a styled copy of
 
 Local only, from BSP with its experimental harness and the recorder worktree as the argument, run `ae queue run --parallel --gpu --label "bsp video asap" -- node artifacts/videos/angular-asap/run.mjs <recorder-root>` and append `small` for the size comparison. The harness and recordings are outside this package. The 540p worker demo triggered regional review. Inspection showed scale marks and landing rings crossing the frame during the tracking shot. Human review pending. Arbitrary DOM, a full engine loop and long recordings remain untested.
 
+### 2026-12-27 — Local merge and five-minute test
+
+**Decision.** Bruno approved merging the demonstrated API. Landed locally at 79bed6b. BSP resolves the package directly from the sibling checkout. Keep existing recipes unchanged.
+
+**Finding.** On one 12-second cached-panel take, 1.22 of 2.03 seconds elapsed waiting for WebCodecs queue space. Frame construction took 24 ms. Deeper queues and forcing a CPU readback gave no dependable win. Queue wait includes pending GPU work. Compositing the scene and HUD onto a 2D output canvas avoided uploading the changing HUD as a WebGL texture. Two paired 540p trials reduced queue waits from 1155 and 1027 ms to 364 and 310 ms. Capture improved from 6.40× and 8.01× to 7.38× and 9.60×. Rebuilding the whole Angular panel each frame instead of caching still cost time, reaching 3.20× and 5.48× with 2D composition. Shared GPU load varied.
+
+**Verification.** One cold run of the merged package recorded 25 repetitions of the same three drops, simulating each anew. At 960 × 540 and 24 fps, 300 seconds took 35.49 seconds to capture, 36.08 through verified MP4 and 39.46 including setup. All 7200 presentation times, live Angular counters and animation samples passed, as did 75 physics hashes. Inspected six decoded frames. Reused the short audio track at the start. No full-game or sustained arbitrary DOM claim. Local only, from BSP run `ae queue run --parallel --gpu --label "bsp video asap" -- node artifacts/videos/angular-asap/run.mjs ../stop-motion-ui long`. The untracked experiment uses a cached panel, a separate worker and a local development build.
+
 ## Scope history
 
 <!-- tri:scope-history -->
