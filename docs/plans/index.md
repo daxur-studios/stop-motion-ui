@@ -33,3 +33,4 @@ tags: [plans, index]
 | [Local flicker verification](/docs/plans/021_local-flicker.md) | active | [ER 021](/docs/engineering-records/021_local-flicker.md) |
 | [Stepped virtual-clock video capture](/docs/plans/022_stepped-capture.md) | implemented | [ER 022](/docs/engineering-records/022_stepped-capture.md) |
 | [ASAP canvas recording](/docs/plans/023_asap-canvas.md) | archived | [ER 023](/docs/engineering-records/023_asap-canvas.md) |
+| [Frame readiness for ASAP recording](/docs/plans/024_asap-ready.md) | implemented | [ER 024](/docs/engineering-records/024_asap-ready.md) |

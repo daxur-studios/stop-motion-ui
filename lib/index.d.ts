@@ -2,6 +2,8 @@ import type { Page, Locator } from 'playwright';
 /** Register this object by name in the browser before calling recordCanvas. */
 export interface CanvasDriver {
   canvas: HTMLCanvasElement;
+  /** Certifies that the canvas includes all desired UI and step waits for readiness. */
+  completeFrame?: boolean;
   /** Draw the full frame, including UI. timeMs is the end of this simulation interval. */
   step(frame: { index: number; fps: number; timeMs: number; dtMs: number }): void | Promise<void>;
 }
@@ -262,6 +264,11 @@ export interface VideoDefinition extends Omit<DemoDefinition, 'run' | 'seed'> {
 }
 /** Continuous browser-page capture, separate from screenshot reconstruction. */
 export function defineVideo(definition: VideoDefinition): VideoDefinition & { mode: 'continuous-browser-page' };
+/** Single timed observation. Uses a completeFrame driver when available, otherwise a stepped hold. */
+export function defineVideo(definition: Omit<VideoDefinition, 'run' | 'captureMode'> & {
+  captureMode: 'stepped';
+  canvasShot: { driver: string; durationMs: number; maxSpeed?: number };
+}): VideoDefinition & { mode: 'continuous-browser-page' };
 export function defineVideo(definition: Omit<VideoDefinition, 'run' | 'segments'> & {
   steps: GuidedStep[];
 }): VideoDefinition & { mode: 'continuous-browser-page' };

@@ -187,6 +187,12 @@ Optional settings: `viewport` (default 1280×800), `pointer: { x, y }` (default 
 
 ### ASAP canvas recording
 
+For one timed observation in the normal CLI, check for `canvasShot` in doctor features. Use
+`defineVideo({ captureMode: 'stepped', stepPageFrames: true, canvasShot: { driver: 'game', durationMs: 5000 }, ready, segments: [{ id: 'flight', audio: 'voice.wav' }] })`
+without a `run` callback. Set `window.game = { completeFrame: true, canvas, step }` during setup only when the driver can draw every desired layer at viewport resolution. Leave the normal page runnable until the first driver step so fallback works. The driver owns animation timing, simulation and UI, including any HUD. The recorder's pointer is absent. Await required assets and worker replies for the exact camera and simulation state before resolving each step. Throw if a frame cannot be completed.
+
+Missing capability, a size mismatch, extra frames embedded in the page, presenter, caption, pointer options, speed edits or a custom frame hook use a stepped page hold. Driver failures stop the take. Shot duration includes at least the speech plus its normal tail. The CLI limit remains 120 seconds. Use `--codec h264 --fps 24` at the default 24 capture fps for stream copy. Other output rates or HEVC require conversion. Retained ASAP sources use recording schema 2 with a silent MP4 under `frames/` and separate speech. Use the updated renderer for these sources. Schema 1 JPEG recordings still render.
+
 Check for `recordCanvas` in doctor features. Use this separate host API when the application can step its simulation and draw the complete frame to one canvas. A prepared Chromium page registers a driver. This example assumes the host supplies a game with a fixed-step clock and a render method.
 
 ```js
