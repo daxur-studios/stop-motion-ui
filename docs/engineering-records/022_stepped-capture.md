@@ -78,3 +78,10 @@ Plan: [PLAN-022](/docs/plans/022_stepped-capture.md).
 - A Playwright wait alone records no intervening frames on this clock. The rover recipes opt into page frame stepping and use `video.advanceUntil` during drives. Existing JavaScript timers and borrowed pages keep their own clocks.
 - The first full run exposed a navigation race, a presenter removal timer that could lag the capture clock, and a real-time CLI test timeout. The recorder now restores the overlay on document replacement during animation stepping and counts presenter exit time in captured frames. The real-time timeout remains unchanged.
 - Both package and playground builds passed. The combined branch with the Angular callback fix passed 75 tests across 24 files with `node --test --test-concurrency=1 tests/*.test.mjs`. One optional case skipped because `ROVER_FLICKER_VIDEO` was absent. Narrated Chromium recordings confirmed stepped mode in the Angular inbox (24 fps) and 3D rover (30 fps). The installed Chrome channel was unavailable. Reviewed decoded contact sheets. No throughput comparison or consumer package rollout.
+
+### 2026-12-28 — Recordings ask for the discrete GPU
+
+- **Finding:** on the owner's laptop (RTX 3080 plus AMD integrated), a recipe with no browser options drew WebGL in software. Playwright's Chromium with GPU arguments used AMD. Installed Chrome used NVIDIA because Windows is set that way. Chromium on Windows ignores `powerPreference`.
+- **Timing (two runs each, alternating, shared queue):** 150 rover frames took 35.6 and 36.8 s in software, 7.8 to 8.4 s on AMD and 6.6 to 7.6 s on NVIDIA. 72 Space Program giant-weather frames took 3.9 and 3.6 s on AMD, 3.2 and 3.0 s on NVIDIA.
+- **Decision:** `lib/browser.mjs` adds `--enable-gpu --force-high-performance-gpu` to CLI-owned recording browsers. SwiftShader, `--disable-gpu` or an explicit GPU preference opts out. `recordPage` hosts still own their browser.
+- **Checks:** 78 of 80 tests passed and one optional case skipped. `continuous CLI retains real footage` failed in the grouped run, then passed alone on both old and new code. A recording with no options reported NVIDIA.

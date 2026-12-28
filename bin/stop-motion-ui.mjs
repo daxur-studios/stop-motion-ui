@@ -9,6 +9,7 @@ import { chromium } from 'playwright';
 import { renderScenario, rendererDir } from '../lib/render.mjs';
 import { renderGif } from '../lib/render-gif.mjs';
 import { preflightNarration } from '../lib/audio.mjs';
+import { recordingBrowser } from '../lib/browser.mjs';
 import { captureDemo } from '../lib/capture.mjs';
 import { captureVideo, defaultCaptureFps, defaultCaptureMode } from '../lib/video.mjs';
 import { guided } from '../lib/guided.mjs';
@@ -125,7 +126,7 @@ async function main() {
     }
     if (!hostPage) {
       let browser;
-      try { browser = await chromium.launch({ ...(continuous ? recipe.browser : {}), headless: true }); checks.chromium = { ok: true, version: browser.version() }; }
+      try { browser = await chromium.launch(recordingBrowser(continuous ? recipe.browser : undefined)); checks.chromium = { ok: true, version: browser.version() }; }
       catch (error) { checks.chromium = { ok: false, error: `${error.message}\nCheck the approved Chromium build for this Playwright version or the channel selected by the recipe.` }; }
       finally { await browser?.close(); }
     }
