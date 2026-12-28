@@ -1,8 +1,9 @@
 import { defineVideo, kokoroSpeech } from '@daxur-studios/stop-motion-ui';
-import { host } from './host.mjs';
+import { advanceDrive, host } from './host.mjs';
 
 export default defineVideo({
   ...host,
+  stepPageFrames: true,
   // Opt in to the installed Chrome GPU path on a Windows recording host.
   browser:
     process.env.ROVER_CHROME === '1'
@@ -42,7 +43,7 @@ export default defineVideo({
     };
     await video.segment('pass', async () => {
       await click('Drive rover');
-      await page.waitForFunction(() => window.roverDemo.read().actors[1].visibility === 0);
+      await advanceDrive(video, () => window.roverDemo.read().actors[1].visibility === 0);
       await click('Pause rover');
     });
     const paused = await read();
@@ -53,7 +54,7 @@ export default defineVideo({
     });
     await video.segment('recover', async () => {
       await click('Auto');
-      await page.waitForFunction(() => {
+      await advanceDrive(video, () => {
         const s = window.roverDemo.read();
         return s.camera === 'auto' && !s.transitioning && s.clear;
       });
@@ -62,11 +63,11 @@ export default defineVideo({
     });
     await video.segment('drive', async () => {
       await click('Drive rover');
-      await page.waitForFunction(() => window.roverDemo.read().distance >= 10);
+      await advanceDrive(video, () => window.roverDemo.read().distance >= 10);
       await check();
     });
     await video.segment('finish', async () => {
-      await page.waitForFunction(() => {
+      await advanceDrive(video, () => {
         const s = window.roverDemo.read();
         if (!s.clear) throw new Error('Lost the convoy on return');
         return s.event === 'relay-online' && !s.transitioning;

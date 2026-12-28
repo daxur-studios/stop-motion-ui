@@ -91,7 +91,7 @@ async function withServer(fn) {
   }
 }
 
-test('stepped capture uses exact fixed dtMs, aligns pointer before capture, supports advanceUntil, and renders 1x MP4', async () => {
+test('default capture uses exact fixed dtMs, aligns pointer before capture, supports advanceUntil, and renders 1x MP4', async () => {
   await withServer(async baseURL => {
     const workDir = await mkdtemp(path.join(tmpdir(), 'stop-motion-stepped-test-'));
     const scenarioDir = path.join(workDir, 'scenario');
@@ -101,7 +101,6 @@ test('stepped capture uses exact fixed dtMs, aligns pointer before capture, supp
       const pointerAtStep = [];
       let gameState;
       const recipe = defineVideo({
-        captureMode: 'stepped',
         captureFps: 30,
         viewport: { width: 640, height: 480 },
         baseURL,
@@ -252,6 +251,7 @@ test('doctor advertises steppedCapture, recordCanvas and video.advanceUntil capa
   const { stdout } = await execFileAsync(process.execPath, [cli, 'doctor', '--host-page', '--codec', 'h264', '--json']);
   const report = JSON.parse(stdout);
   assert.equal(report.ok, true);
+  assert.equal(report.defaults.captureMode, 'stepped');
   assert.ok(report.features.includes('steppedCapture'), 'doctor features must include steppedCapture');
   assert.ok(report.features.includes('recordCanvas'));
   assert.ok(report.features.includes('video.advanceUntil'), 'doctor features must include video.advanceUntil');

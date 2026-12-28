@@ -248,7 +248,7 @@ export interface VideoDefinition extends Omit<DemoDefinition, 'run' | 'seed'> {
   turnPauseMs?: number;
   /** Maximum source sample rate, 1–30. Default 30 for guided steps, 24 for manual segments. */
   captureFps?: number;
-  /** Frame timing mode: `'realtime'` (default CDP screencast) or `'stepped'` (virtual clock, deterministic frames). */
+  /** Defaults to `'stepped'` (fixed recording clock). Choose `'realtime'` to capture wall-clock waits via CDP. */
   captureMode?: VideoCaptureMode;
   /** Optional per-frame hook invoked in `'stepped'` mode before each screenshot with virtual `dtMs = 1000 / captureFps`. */
   stepFrame?: (page: Page, dtMs: number) => Promise<unknown> | unknown;
@@ -266,7 +266,7 @@ export interface VideoDefinition extends Omit<DemoDefinition, 'run' | 'seed'> {
 export function defineVideo(definition: VideoDefinition): VideoDefinition & { mode: 'continuous-browser-page' };
 /** Single timed observation. Uses a completeFrame driver when available, otherwise a stepped hold. */
 export function defineVideo(definition: Omit<VideoDefinition, 'run' | 'captureMode'> & {
-  captureMode: 'stepped';
+  captureMode?: 'stepped';
   canvasShot: { driver: string; durationMs: number; maxSpeed?: number };
 }): VideoDefinition & { mode: 'continuous-browser-page' };
 export function defineVideo(definition: Omit<VideoDefinition, 'run' | 'segments'> & {

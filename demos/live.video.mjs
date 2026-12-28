@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { defineVideo } from '@daxur-studios/stop-motion-ui';
+import { advanceDrive } from './host.mjs';
 import { comparison, introduce, verifyDrive } from './comparison.mjs';
 
 const detour = ['side', 'bend', 'side'];
 
-async function verifyLive(page, pair) {
-  const panels = await verifyDrive(page, pair, [pair ? detour : ['side'], detour], [1, 1]);
+async function verifyLive(page, video, pair) {
+  const panels = await verifyDrive(page, video, pair, [pair ? detour : ['side'], detour], [1, 1]);
   for (const panel of panels) {
     const duration = panel.recoveredAt - panel.blockedAt;
     if (panel.shots.length === 1) {
@@ -36,19 +37,19 @@ export default defineVideo({
     const start = await introduce(page, video);
     await video.segment('pass', async () => {
       await video.click(start);
-      await page.waitForFunction(() => window.comparison().panels[1].dips === 1);
+      await advanceDrive(video, () => window.comparison().panels[1].dips === 1);
     });
-    await video.segment('rise', () => page.waitForFunction(() => window.comparison().panels[1].shots.length === 3));
-    await video.segment('return', () => verifyLive(page, 0));
+    await video.segment('rise', () => advanceDrive(video, () => window.comparison().panels[1].shots.length === 3));
+    await video.segment('return', () => verifyLive(page, video, 0));
     await video.segment('again', async () => {
       await video.click(page.getByRole('button', { name: 'Add a truck' }));
-      await page.waitForFunction(() => {
+      await advanceDrive(video, () => {
         const { pair, panels } = window.comparison();
         return pair === 1 && panels.every(p => p.shots.length === 2);
       });
     });
-    await video.segment('wait', () => page.waitForFunction(() => window.comparison().panels[1].lastSideBlock > 6));
-    await video.segment('delay', () => verifyLive(page, 1));
+    await video.segment('wait', () => advanceDrive(video, () => window.comparison().panels[1].lastSideBlock > 6));
+    await video.segment('delay', () => verifyLive(page, video, 1));
     await video.segment('finish', () => video.hold(900));
   },
 });

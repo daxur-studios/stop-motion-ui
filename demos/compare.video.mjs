@@ -1,4 +1,5 @@
 import { defineVideo } from '@daxur-studios/stop-motion-ui';
+import { advanceDrive } from './host.mjs';
 import { comparison, introduce, verifyDrive } from './comparison.mjs';
 
 export default defineVideo({
@@ -17,26 +18,26 @@ export default defineVideo({
     const start = await introduce(page, video);
     await video.segment('cluster', async () => {
       await video.click(start);
-      await page.waitForFunction(() => window.comparison().panels[0].dips >= 1);
+      await advanceDrive(video, () => window.comparison().panels[0].dips >= 1);
     });
     await video.segment('passes', async () => {
-      await page.waitForFunction(() => {
+      await advanceDrive(video, () => {
         const [left, right] = window.comparison().panels;
         return left.dips === 3 && right.shots.length === 3;
       });
     });
-    await video.segment('return', () => verifyDrive(page, 0, [['side'], ['side', 'bend', 'side']], [3, 0]));
+    await video.segment('return', () => verifyDrive(page, video, 0, [['side'], ['side', 'bend', 'side']], [3, 0]));
     await video.segment('gaps', async () => {
       await video.click(page.getByRole('button', { name: 'Compare gaps' }));
-      await page.waitForFunction(() => {
+      await advanceDrive(video, () => {
         const { pair, panels } = window.comparison();
         return pair === 1 && panels.every(p => p.shots.length === 2);
       });
     });
     await video.segment('short', async () => {
-      await page.waitForFunction(() => window.comparison().panels[1].shots.length === 3);
+      await advanceDrive(video, () => window.comparison().panels[1].shots.length === 3);
     });
-    await video.segment('long', () => verifyDrive(page, 1, [['side', 'bend'], ['side', 'bend', 'side', 'bend']], [0, 0]));
+    await video.segment('long', () => verifyDrive(page, video, 1, [['side', 'bend'], ['side', 'bend', 'side', 'bend']], [0, 0]));
     await video.segment('finish', () => video.hold(900));
   },
 });

@@ -12,9 +12,7 @@ export default defineVideo({
   segments: [
     { id: 'intro', caption: 'A continuous walkthrough' },
     { id: 'save', caption: 'The pointer arrives before pressing' },
-    // A fixed speed (speed: 3) or, better when the wait length varies, fitSeconds: the recorder
-    // picks the speed after capture so this part lasts about 2 seconds however long the real wait was.
-    { id: 'wait', caption: 'The real wait, fitted into 2 seconds', fitSeconds: 2 },
+    { id: 'wait', caption: 'Saving changes', fitSeconds: 2 },
     { id: 'result', caption: 'Saved' },
   ],
   async ready(page) { await page.goto('/?saveDelayMs=3000'); await page.getByRole('button', { name: 'Save changes' }).waitFor(); },
@@ -22,7 +20,7 @@ export default defineVideo({
     await video.segment('intro', async () => { await video.hold(900); });
     await video.segment('save', async () => { await video.click(page.getByRole('button', { name: 'Save changes' })); });
     await video.segment('wait', async () => {
-      await page.getByText('Changes saved', { exact: true }).waitFor();
+      await video.advanceUntil(() => page.getByText('Changes saved', { exact: true }).isVisible());
     });
     await video.segment('result', async () => { await video.hold(1200); });
   },

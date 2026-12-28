@@ -10,7 +10,7 @@ import { renderScenario, rendererDir } from '../lib/render.mjs';
 import { renderGif } from '../lib/render-gif.mjs';
 import { preflightNarration } from '../lib/audio.mjs';
 import { captureDemo } from '../lib/capture.mjs';
-import { captureVideo, defaultCaptureFps } from '../lib/video.mjs';
+import { captureVideo, defaultCaptureFps, defaultCaptureMode } from '../lib/video.mjs';
 import { guided } from '../lib/guided.mjs';
 import { renderVideo } from '../lib/render-video.mjs';
 import { checkFlicker } from '../lib/flicker.mjs';
@@ -132,7 +132,7 @@ async function main() {
     const result = { ok: Object.values(checks).every(c => c.ok), toolVersion: pkg.version,
       ...(hostPage && { browser: { owner: 'host', required: 'chromium', checked: false } }),
       features: ['defineVideo', 'defineDemo', 'recordPage', 'guidedSteps', 'video.focus', 'video.drag', 'video.advanceUntil', 'steppedCapture', 'recordCanvas', 'canvasShot', 'stepPageFrames', 'pointerPop', 'demo.focus', 'fitSeconds', 'dialogue', 'kokoroSpeech', 'cliSpeech', 'elevenLabsSpeech', 'reviewFrames', 'gif', 'checkFlicker', 'flickerRegions'],
-      defaults: { captureFps: defaultCaptureFps, guidedCaptureFps: 30, fps: 30, codec: 'hevc' }, checks };
+      defaults: { captureMode: defaultCaptureMode, captureFps: defaultCaptureFps, guidedCaptureFps: 30, fps: 30, codec: 'hevc' }, checks };
     printResult(result, values.json);
     if (!result.ok) process.exitCode = 1;
     return;

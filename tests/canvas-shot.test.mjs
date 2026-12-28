@@ -8,7 +8,7 @@ import { renderVideo, validateRecording } from '../lib/render-video.mjs';
 
 const shot = {
   browser: { channel: 'chromium' }, viewport: { width: 320, height: 180 },
-  captureFps: 24, captureMode: 'stepped', stepPageFrames: true, segments: [{ id: 'orbit' }],
+  captureFps: 24, stepPageFrames: true, segments: [{ id: 'orbit' }],
   canvasShot: { driver: 'game', durationMs: 500 },
   async ready(page) {
     await page.route('http://localhost/', r => r.fulfill({ contentType: 'text/html',
@@ -64,6 +64,7 @@ test('incomplete frames and captions use page capture', async t => {
 });
 
 test('a timed shot never replaces a script or retries a failing driver as page capture', async t => {
+  assert.throws(() => defineVideo({ ...shot, captureMode: 'realtime' }), /stepped/);
   assert.throws(() => defineVideo({ ...shot, async run() {} }), /without run/);
   await assert.rejects(capture(t, { async ready(page) {
     await shot.ready(page);

@@ -117,7 +117,7 @@ test('continuous CLI retains real footage, retimes waits, pads speech, rerenders
   const calls = path.join(dir, 'calls');
   const content = `import {defineVideo} from '@daxur-studios/stop-motion-ui';
     import {appendFile} from 'node:fs/promises';
-    export default defineVideo({viewport:{width:640,height:480},captureFps:12,
+    export default defineVideo({viewport:{width:640,height:480},captureFps:12,captureMode:'realtime',
     audioProvider:{id:'continuous-tone',version:'1',async synthesize(){await appendFile(${JSON.stringify(calls)},'x');return ${JSON.stringify(tone)};}},
     segments:[{id:'intro',caption:'An animated page',narration:'Fixture tone'}, {id:'press',caption:'Click'}, {id:'wait',caption:'Wait',fitSeconds:0.6}, {id:'done',caption:'Finished'}],
     async ready(page){await page.goto(${JSON.stringify(url)});await page.getByRole('button').waitFor();},
@@ -143,6 +143,7 @@ test('continuous CLI retains real footage, retimes waits, pads speech, rerenders
     assert.equal(r.media.streams.find(s => s.codec_type === 'video').codec_tag_string, 'hvc1');
     assert.ok(r.media.streams.some(s => s.codec_type === 'audio'));
     const recording = await validateRecording(r.scenarioDir);
+    assert.equal(recording.captureMode, 'realtime');
     assert.ok(recording.frames.length > 20, 'real intermediate animation frames');
     assert.ok(recording.segments[0].end - recording.segments[0].start >= 1.8, 'speech must finish');
     const mapping = JSON.parse(await readFile(r.mapping));

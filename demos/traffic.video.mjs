@@ -1,8 +1,9 @@
 import { defineVideo, kokoroSpeech } from '@daxur-studios/stop-motion-ui';
-import { host } from './host.mjs';
+import { advanceDrive, host } from './host.mjs';
 
 export default defineVideo({
   ...host,
+  stepPageFrames: true,
   // Opt in to the installed Chrome GPU path on a Windows recording host.
   browser:
     process.env.ROVER_CHROME === '1'
@@ -41,29 +42,29 @@ export default defineVideo({
     });
     await video.segment('fast', async () => {
       await video.click(drive);
-      await page.waitForFunction(() => !window.roverDemo.read().clear);
-      await page.waitForFunction(() => {
+      await advanceDrive(video, () => !window.roverDemo.read().clear);
+      await advanceDrive(video, () => {
         const s = window.roverDemo.read();
         if (s.angle !== 'side' || s.transitioning) throw new Error('Changed angle during the fast crossing');
         return s.clear && s.distance >= 4;
       });
     });
     await video.segment('turn', async () => {
-      await page.waitForFunction(() => {
+      await advanceDrive(video, () => {
         const s = window.roverDemo.read();
         if (!s.clear) throw new Error('Late camera change');
         return ['bend', 'lift'].includes(s.angle) && !s.transitioning;
       });
     });
     await video.segment('pass', async () => {
-      await page.waitForFunction(() => {
+      await advanceDrive(video, () => {
         const s = window.roverDemo.read();
         if (!s.clear || s.angle === 'side') throw new Error('Lost the crossing');
         return s.distance >= 10;
       });
     });
     await video.segment('finish', async () => {
-      await page.waitForFunction(() => {
+      await advanceDrive(video, () => {
         const s = window.roverDemo.read();
         if (!s.clear) throw new Error('Lost the convoy on return');
         return s.angle === 'side' && !s.transitioning && s.event === 'relay-online';

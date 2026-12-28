@@ -10,3 +10,8 @@ export const host = {
         command: [process.execPath, 'playground/serve.mjs'],
       },
 };
+
+// Keep recording the drive while checking a browser-side condition after each frame.
+export function advanceDrive(video, predicate, arg) {
+  return video.advanceUntil(page => page.evaluate(predicate, arg), { maxFrames: 1350, timeoutMs: 120_000 });
+}

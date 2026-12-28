@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { access, mkdtemp } from 'node:fs/promises';
+import { access, mkdtemp, readFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { chromium } from 'playwright';
@@ -81,6 +81,8 @@ test(
         options,
       );
       await access(result.video);
+      const recording = JSON.parse(await readFile(path.join(result.scenarioDir, 'recording.json'), 'utf8'));
+      assert.equal(recording.captureMode, 'stepped');
       assert.deepEqual(
         result.reviewFrames.map((s) => s.id),
         ['save'],

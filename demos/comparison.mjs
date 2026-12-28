@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import { kokoroSpeech } from '@daxur-studios/stop-motion-ui';
-import { host } from './host.mjs';
+import { advanceDrive, host } from './host.mjs';
 
-export async function verifyDrive(page, pair, paths, dips) {
-  await page.waitForFunction(index => {
+export async function verifyDrive(page, video, pair, paths, dips) {
+  await advanceDrive(video, index => {
     const state = window.comparison();
     return state.pair === index && state.panels.every(p => p.finished);
-  }, pair, { timeout: 45000 });
+  }, pair);
   const { panels } = await page.evaluate(() => window.comparison());
   assert.deepEqual(panels.map(p => p.shots), paths);
   assert.deepEqual(panels.map(p => p.dips), dips);
@@ -20,6 +20,7 @@ export async function verifyDrive(page, pair, paths, dips) {
 export function comparison(live = false) {
   return {
     ...host,
+    stepPageFrames: true,
     viewport: { width: 1280, height: 680 },
     pointer: { x: 930, y: 72 },
     browser: process.env.ROVER_CHROME === '1'

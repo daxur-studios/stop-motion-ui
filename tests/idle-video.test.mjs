@@ -28,6 +28,7 @@ async function checkIdleHolds(silentStreamTest) {
     await page.setContent('<body style="background:white"><main style="width:60px;height:60px;background:red"></main>');
     // Put successive paints inside one sampling interval, then stop painting.
     const result = await recordPage(page, {
+      captureMode: 'realtime',
       captureFps: 2,
       segments: [
         { id: 'before', caption: 'Start' },
