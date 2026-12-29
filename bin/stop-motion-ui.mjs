@@ -32,7 +32,7 @@ const usage = `Usage: stop-motion-ui <doctor|run|capture|render|check-flicker> [
   --gif-cursor-frames 0|3   Intermediate frames per GIF cursor move (default 0).
   --narration off|short|long Explicitly select silent video or supplied audio.
   --speech-provider <id>    Use this agent's Æ voice: claude, codex, agy or opencode.
-                           Claude and Codex sessions are detected automatically.
+                           Normally detected automatically. Use this to override it.
   --fps <1-60>              Default 30. --codec hevc|h264 (default hevc).
   --timeout-ms <ms>         Whole job limit; default 600000 (10 minutes).
   --keep-source             Retain continuous run/render frames for later rerendering.
