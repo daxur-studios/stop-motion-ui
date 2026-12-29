@@ -31,6 +31,8 @@ const usage = `Usage: stop-motion-ui <doctor|run|capture|render|check-flicker> [
   --format mp4|gif          Default mp4. GIF is silent and uses screenshot steps.
   --gif-cursor-frames 0|3   Intermediate frames per GIF cursor move (default 0).
   --narration off|short|long Explicitly select silent video or supplied audio.
+  --speech-provider <id>    Use this agent's Æ voice: claude, codex, agy or opencode.
+                           Claude and Codex sessions are detected automatically.
   --fps <1-60>              Default 30. --codec hevc|h264 (default hevc).
   --timeout-ms <ms>         Whole job limit; default 600000 (10 minutes).
   --keep-source             Retain continuous run/render frames for later rerendering.
@@ -54,13 +56,14 @@ let timer, stopApp = async () => {};
 const printResult = (result, compact = true) => process.stdout.write(JSON.stringify(result, null, compact ? 0 : 2) + '\n');
 async function main() {
   const { values, positionals } = parseArgs({ allowPositionals: true, options: {
-    out: { type: 'string' }, narration: { type: 'string' }, fps: { type: 'string' }, codec: { type: 'string' },
+    out: { type: 'string' }, narration: { type: 'string' }, 'speech-provider': { type: 'string' }, fps: { type: 'string' }, codec: { type: 'string' },
     format: { type: 'string' }, 'gif-cursor-frames': { type: 'string' }, 'host-page': { type: 'boolean' },
     json: { type: 'boolean' }, help: { type: 'boolean' }, 'timeout-ms': { type: 'string' }, 'keep-source': { type: 'boolean' },
     regions: { type: 'boolean' }, 'check-flicker': { type: 'boolean' }, 'min-jump': { type: 'string' }, 'fail-percent': { type: 'string' },
   } });
   const [action, input] = positionals;
   if (values.help || action === 'help' || !action) { console.log(usage); return; }
+  if (values['speech-provider'] !== undefined) process.env.STOP_MOTION_SPEECH_PROVIDER = values['speech-provider'];
   const format = values.format ?? 'mp4';
   if (!['mp4', 'gif'].includes(format)) throw new Error('format must be mp4 or gif');
   if (values.codec !== undefined && !['hevc', 'h264'].includes(values.codec)) throw new Error('codec must be h264 or hevc');
@@ -132,7 +135,7 @@ async function main() {
     }
     const result = { ok: Object.values(checks).every(c => c.ok), toolVersion: pkg.version,
       ...(hostPage && { browser: { owner: 'host', required: 'chromium', checked: false } }),
-      features: ['defineVideo', 'defineDemo', 'recordPage', 'guidedSteps', 'video.focus', 'video.drag', 'video.advanceUntil', 'steppedCapture', 'recordCanvas', 'canvasShot', 'stepPageFrames', 'pointerPop', 'demo.focus', 'fitSeconds', 'dialogue', 'kokoroSpeech', 'cliSpeech', 'elevenLabsSpeech', 'reviewFrames', 'gif', 'checkFlicker', 'flickerRegions'],
+      features: ['defineVideo', 'defineDemo', 'recordPage', 'guidedSteps', 'video.focus', 'video.drag', 'video.advanceUntil', 'steppedCapture', 'recordCanvas', 'canvasShot', 'stepPageFrames', 'pointerPop', 'demo.focus', 'fitSeconds', 'dialogue', 'kokoroSpeech', 'cliSpeech', 'sessionVoice', 'elevenLabsSpeech', 'reviewFrames', 'gif', 'checkFlicker', 'flickerRegions'],
       defaults: { captureMode: defaultCaptureMode, captureFps: defaultCaptureFps, guidedCaptureFps: 30, fps: 30, codec: 'hevc' }, checks };
     printResult(result, values.json);
     if (!result.ok) process.exitCode = 1;

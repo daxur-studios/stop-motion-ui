@@ -401,7 +401,9 @@ For hosted [ElevenLabs narration](../skills/adopt-stop-motion-capture/references
 
 ### One Kokoro recipe on different machines
 
-Import `kokoroSpeech` and set `audioProvider: kokoroSpeech()`. With no settings, the recorder runs `daxur tts --engine kokoro --voice af_heart --out <file.wav> -- <text>`. To use a different CLI with those flags, set its name or executable path in the process running the test. Check for `cliSpeech` in doctor features before using this setting. Doctor does not synthesize audio.
+Import `kokoroSpeech` and set `audioProvider: kokoroSpeech()`. With no settings, a recording made by a Claude or Codex session uses that agent's voice and effect from Æ Settings, so it matches its spoken updates. Antigravity and OpenCode sessions cannot be detected, so pass `--speech-provider agy` or `--speech-provider opencode`. For `recordPage`, set `STOP_MOTION_SPEECH_PROVIDER` instead. An explicit `voice` or `command`, or a speaker's `audioOptions.voice`, always wins. Check for `sessionVoice` in doctor features first.
+
+Without Æ or a recognised session, the recorder runs `daxur tts --engine kokoro --voice af_heart --out <file.wav> -- <text>`. To use a different CLI with those flags, set its name or executable path in the process running the test. Check for `cliSpeech` in doctor features before using this setting. Doctor does not synthesize audio.
 
 ```powershell
 $env:STOP_MOTION_TTS_COMMAND = 'work-cli'

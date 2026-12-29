@@ -5,17 +5,21 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { cliSpeech, kokoroSpeech } from '@daxur-studios/stop-motion-ui';
 import { prepareAudio } from '../lib/audio.mjs';
+import { sessionVoice } from '../lib/cli-speech.mjs';
 
 async function fixture(t) {
   const dir = await mkdtemp(path.join(tmpdir(), 'speech cli '));
-  const { PATH, STOP_MOTION_TTS_COMMAND } = process.env;
+  const { PATH, STOP_MOTION_TTS_COMMAND, STOP_MOTION_SPEECH_PROVIDER } = process.env;
   t.after(async () => {
     process.env.PATH = PATH;
     if (STOP_MOTION_TTS_COMMAND === undefined) delete process.env.STOP_MOTION_TTS_COMMAND;
     else process.env.STOP_MOTION_TTS_COMMAND = STOP_MOTION_TTS_COMMAND;
+    if (STOP_MOTION_SPEECH_PROVIDER === undefined) delete process.env.STOP_MOTION_SPEECH_PROVIDER;
+    else process.env.STOP_MOTION_SPEECH_PROVIDER = STOP_MOTION_SPEECH_PROVIDER;
     await rm(dir, { recursive: true, force: true });
   });
   delete process.env.STOP_MOTION_TTS_COMMAND;
+  delete process.env.STOP_MOTION_SPEECH_PROVIDER;
   const script = path.join(dir, 'local speech.mjs');
   await writeFile(script, '#!/usr/bin/env node\n' +
     "import { writeFileSync } from 'node:fs';\n" +
@@ -73,4 +77,48 @@ test('failed speech never falls back to another CLI and silent capture skips it'
   const definition = { audioProvider: kokoroSpeech() };
   assert.equal(await prepareAudio({ id: 'save', text: 'Save' }, { definition, scenarioDir: dir, narration: 'off' }), null);
   await assert.rejects(definition.audioProvider.synthesize(request), /missing-speech-test-tool/);
+});
+
+test('an unconfigured recipe follows the session voice, and explicit choices win', async t => {
+  const { dir, script, request } = await fixture(t);
+  process.env.PATH = [dir, path.dirname(process.execPath)].join(path.delimiter);
+  const install = async (name, file) => process.platform === 'win32'
+    ? writeFile(path.join(dir, name + '.cmd'), `@"%_prog%" "%dp0%\\${path.basename(file)}" %*`)
+    : writeFile(path.join(dir, name), await readFile(file), { mode: 0o755 });
+  const profileFile = path.join(dir, 'profile.json');
+  const ae = path.join(dir, 'ae.mjs');
+  await writeFile(ae, `#!/usr/bin/env node
+    import { readFileSync, writeFileSync } from 'node:fs';
+    const args = process.argv.slice(2);
+    if (args[1] === 'profile') {
+      const profile = JSON.parse(readFileSync(${JSON.stringify(profileFile)}, 'utf8'));
+      const asked = args.indexOf('--provider');
+      if (asked >= 0) profile.provider = args[asked + 1];
+      if (profile.provider === 'unknown') { console.error('Choose a provider'); process.exit(1); }
+      console.log(JSON.stringify(profile));
+    } else writeFileSync(args[args.indexOf('--out') + 1], JSON.stringify(args));`);
+  await install('ae', ae);
+  await install('daxur', script);
+  const save = profile => writeFile(profileFile,
+    JSON.stringify({ provider: 'claude', voice: 'bm_fable', effect: 'prism', effectIntensity: 60, ...profile }));
+  const spoken = async provider => JSON.parse(await readFile(await provider.synthesize(request), 'utf8'));
+  await save({});
+  assert.deepEqual(await spoken(kokoroSpeech()), ['speech', 'generate', '--engine', 'kokoro', '--provider', 'claude',
+    '--voice', 'bm_fable', '--out', request.outputPath, '--', request.text]);
+  assert.equal((await spoken(kokoroSpeech({ voice: 'am_adam' })))[4], 'am_adam');
+  assert.equal((await kokoroSpeech()[sessionVoice]({ voice: 'am_adam' })).id, 'daxur-kokoro');
+
+  const before = await kokoroSpeech()[sessionVoice]();
+  await save({ effectIntensity: 90 });
+  const after = await kokoroSpeech()[sessionVoice]();
+  assert.notDeepEqual(before.options, after.options, 'a Settings change needs new cached narration');
+
+  process.env.STOP_MOTION_SPEECH_PROVIDER = 'opencode';
+  assert.equal((await spoken(kokoroSpeech()))[5], 'opencode');
+  process.env.STOP_MOTION_SPEECH_PROVIDER = 'unknown';
+  await assert.rejects(spoken(kokoroSpeech()), /Could not use the unknown voice/);
+  delete process.env.STOP_MOTION_SPEECH_PROVIDER;
+
+  await save({ provider: null });
+  assert.equal((await spoken(kokoroSpeech()))[0], 'tts', 'an unknown session keeps the original voice');
 });
