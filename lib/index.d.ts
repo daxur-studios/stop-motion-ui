@@ -80,7 +80,7 @@ export function elevenLabsSpeech(options?: {
   timeoutMs?: number;
 }): AudioProvider & { preflight(): void };
 /**
- * Write a WAV using the configured local CLI. Defaults to STOP_MOTION_TTS_COMMAND, then the Æ voice and effect of
+ * Write a WAV using the configured local CLI. Defaults to STOP_MOTION_TTS_COMMAND, then the Æ voice (no effect) of
  * the agent session making the recording, then Daxur Kokoro. An explicit command or voice always wins.
  */
 export function cliSpeech(options?: {

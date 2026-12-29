@@ -93,7 +93,7 @@ test('an unconfigured recipe follows the session voice, and explicit choices win
     if (args[1] === 'profile') {
       const profile = JSON.parse(readFileSync(${JSON.stringify(profileFile)}, 'utf8'));
       const asked = args.indexOf('--provider');
-      if (asked >= 0) profile.provider = args[asked + 1];
+      if (asked >= 0) { profile.provider = args[asked + 1]; profile.voice = 'voice_' + profile.provider; }
       if (profile.provider === 'unknown') { console.error('Choose a provider'); process.exit(1); }
       console.log(JSON.stringify(profile));
     } else writeFileSync(args[args.indexOf('--out') + 1], JSON.stringify(args));`);
@@ -103,18 +103,18 @@ test('an unconfigured recipe follows the session voice, and explicit choices win
     JSON.stringify({ provider: 'claude', voice: 'bm_fable', effect: 'prism', effectIntensity: 60, ...profile }));
   const spoken = async provider => JSON.parse(await readFile(await provider.synthesize(request), 'utf8'));
   await save({});
-  assert.deepEqual(await spoken(kokoroSpeech()), ['speech', 'generate', '--engine', 'kokoro', '--provider', 'claude',
-    '--voice', 'bm_fable', '--out', request.outputPath, '--', request.text]);
+  assert.deepEqual(await spoken(kokoroSpeech()), ['speech', 'generate', '--engine', 'kokoro',
+    '--voice', 'bm_fable', '--out', request.outputPath, '--', request.text], 'videos use the voice without its effect');
   assert.equal((await spoken(kokoroSpeech({ voice: 'am_adam' })))[4], 'am_adam');
   assert.equal((await kokoroSpeech()[sessionVoice]({ voice: 'am_adam' })).id, 'daxur-kokoro');
 
   const before = await kokoroSpeech()[sessionVoice]();
-  await save({ effectIntensity: 90 });
+  await save({ voice: 'bm_george' });
   const after = await kokoroSpeech()[sessionVoice]();
   assert.notDeepEqual(before.options, after.options, 'a Settings change needs new cached narration');
 
   process.env.STOP_MOTION_SPEECH_PROVIDER = 'opencode';
-  assert.equal((await spoken(kokoroSpeech()))[5], 'opencode');
+  assert.equal((await spoken(kokoroSpeech()))[5], 'voice_opencode');
   process.env.STOP_MOTION_SPEECH_PROVIDER = 'unknown';
   await assert.rejects(spoken(kokoroSpeech()), /Could not use the unknown voice/);
   delete process.env.STOP_MOTION_SPEECH_PROVIDER;
