@@ -1,0 +1,2 @@
+# The package ships these files, so every PC must build the same bytes.
+* text=auto eol=lf
