@@ -1,0 +1,214 @@
+using System;
+using System.Collections.Generic;
+using System.Drawing;
+using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
+using System.Text;
+using System.Threading;
+using System.Web.Script.Serialization;
+
+static class Window
+{
+    delegate bool Visitor(IntPtr window, IntPtr data);
+    [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")] static extern bool EnumDesktopWindows(IntPtr desktop, Visitor visit, IntPtr data);
+    [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, Visitor visit, IntPtr data);
+    [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out int pid);
+    [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr window, int relation);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
+    [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr window);
+    [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr window, out Rectangle rect);
+    [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr window, ref Point point);
+    [DllImport("user32.dll")] static extern IntPtr ChildWindowFromPointEx(IntPtr parent, Point point, int flags);
+    [DllImport("user32.dll")] static extern bool PrintWindow(IntPtr window, IntPtr dc, uint flags);
+    [DllImport("user32.dll")] static extern bool PostMessage(IntPtr window, int msg, int key, int xy);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    static extern int GetClassName(IntPtr window, StringBuilder name, int length);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)]
+    static extern IntPtr SendMessageTimeout(IntPtr window, int msg, int count, StringBuilder text,
+        int flags, int timeout, out IntPtr result);
+
+    static int pid;
+    static IntPtr main;
+    static Size size;
+    static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
+
+    static void Check(IntPtr window)
+    {
+        int owner;
+        uint thread = GetWindowThreadProcessId(window, out owner);
+        if (thread == 0 || owner != pid || !IsWindowVisible(window))
+            throw new Exception("Window is outside the captured application or no longer visible.");
+        Desktop.Check();
+    }
+
+    // Screen bounds are translated to main-client coordinates at the protocol boundary.
+    static Rectangle Bounds(IntPtr window)
+    {
+        Rectangle rect;
+        var point = Point.Empty;
+        if (!GetClientRect(window, out rect) || !ClientToScreen(window, ref point))
+            throw new Exception("Cannot locate window client.");
+        return new Rectangle(point, rect.Size);
+    }
+
+    static bool Button(IntPtr window)
+    {
+        var name = new StringBuilder(256);
+        GetClassName(window, name, name.Capacity);
+        return name.ToString().Equals("Button", StringComparison.OrdinalIgnoreCase) ||
+            name.ToString().StartsWith("WindowsForms10.BUTTON.", StringComparison.OrdinalIgnoreCase);
+    }
+
+    static string Caption(IntPtr window)
+    {
+        var text = new StringBuilder(1024);
+        IntPtr result;
+        const int GetText = 13, AbortIfHung = 2;
+        return SendMessageTimeout(window, GetText, text.Capacity, text, AbortIfHung, 250, out result)
+            == IntPtr.Zero ? "" : text.ToString();
+    }
+
+    static IntPtr Current()
+    {
+        Desktop.Check();
+        var roots = new List<IntPtr>();
+        var dialogs = new List<IntPtr>();
+        // Enumerate only our desktop. Ignore transient zero-area helper windows.
+        if (!EnumDesktopWindows(Desktop.Handle, delegate(IntPtr h, IntPtr unused) {
+            int owner;
+            GetWindowThreadProcessId(h, out owner);
+            Rectangle client;
+            if (owner == pid && IsWindowVisible(h) && GetClientRect(h, out client) &&
+                client.Width > 0 && client.Height > 0)
+                (GetWindow(h, 4) == IntPtr.Zero ? roots : dialogs).Add(h);
+            return true;
+        }, IntPtr.Zero) && main != IntPtr.Zero) throw new Exception("Cannot enumerate private desktop.");
+        if (roots.Count == 0 && main == IntPtr.Zero) return IntPtr.Zero;
+        if (roots.Count != 1 || (main != IntPtr.Zero && roots[0] != main))
+            throw new Exception("Expected a single stable main window.");
+        main = roots[0];
+        Check(main);
+        if (dialogs.Count == 0) return main;
+        if (dialogs.Count != 1 || GetWindow(dialogs[0], 4) != main)
+            throw new Exception("Only one owned dialog is supported.");
+        Check(dialogs[0]);
+        return dialogs[0];
+    }
+
+    static void Paint(Bitmap frame, IntPtr window, Point offset)
+    {
+        Check(window);
+        var bounds = Bounds(window);
+        using (var image = new Bitmap(bounds.Width, bounds.Height, PixelFormat.Format24bppRgb))
+        using (var g = Graphics.FromImage(image))
+        using (var canvas = Graphics.FromImage(frame))
+        {
+            var dc = g.GetHdc();
+            try { if (!PrintWindow(window, dc, 1)) throw new Exception("PrintWindow failed."); }
+            finally { g.ReleaseHdc(dc); }
+            canvas.DrawImageUnscaled(image, offset);
+            if (window != main)
+                canvas.DrawRectangle(Pens.DimGray, offset.X-1, offset.Y-1, image.Width+1, image.Height+1);
+        }
+    }
+
+    static object Look()
+    {
+        var current = Current();
+        if (current == IntPtr.Zero) return new { waiting = true };
+        var area = Bounds(main);
+        if (area.Width < 64 || area.Height < 64 || area.Width > 4096 || area.Height > 4096)
+            throw new Exception("Expected a client between 64 and 4096 pixels on each axis.");
+        if (size.IsEmpty) size = area.Size;
+        if (area.Size != size) throw new Exception("Window resized during capture.");
+        var controls = new List<object>();
+        EnumChildWindows(current, delegate(IntPtr h, IntPtr unused) {
+            int owner;
+            GetWindowThreadProcessId(h, out owner);
+            if (owner != pid || !IsWindowVisible(h)) return true;
+            var text = Caption(h);
+            if (text.Length == 0) return true;
+            var box = Bounds(h);
+            controls.Add(new { text, button = Button(h), enabled = IsWindowEnabled(h),
+                x = box.Left - area.Left + box.Width/2, y = box.Top - area.Top + box.Height/2 });
+            return true;
+        }, IntPtr.Zero);
+        using (var frame = new Bitmap(size.Width + size.Width%2, size.Height + size.Height%2))
+        {
+            Paint(frame, main, Point.Empty);
+            if (current != main)
+            {
+                var dialog = Bounds(current);
+                if (!area.Contains(dialog)) throw new Exception("Dialog extends outside captured client.");
+                Paint(frame, current, dialog.Location - (Size)area.Location);
+            }
+            frame.Save("frame.png", ImageFormat.Png);
+        }
+        Desktop.Check();
+        return new { pid, width = size.Width, height = size.Height, dialog = current != main,
+            title = Caption(current), controls, window = current.ToInt64() };
+    }
+
+    static void Click(long expected, int x, int y, string label)
+    {
+        var window = Current();
+        if (window == IntPtr.Zero || window.ToInt64() != expected || Bounds(main).Size != size)
+            throw new Exception("Window changed before input.");
+        var point = Bounds(main).Location + new Size(x,y);
+        Point local;
+        while (true)
+        {
+            Check(window);
+            var rect = Bounds(window);
+            if (!rect.Contains(point) || !IsWindowEnabled(window))
+                throw new Exception("Point outside the active client or control disabled.");
+            local = point - (Size)rect.Location;
+            var child = ChildWindowFromPointEx(window, local, 1); // skip invisible children
+            if (child == IntPtr.Zero || child == window) break;
+            window = child;
+        }
+        bool button = Button(window);
+        if (label != null && (!button || Caption(window) != label))
+            throw new Exception("Button changed or is obscured.");
+        Check(window);
+        // Button proxies may inject global input. Send Space to the button HWND only.
+        int xy = local.X | (local.Y << 16);
+        bool sent = button
+            ? PostMessage(window, 0x100, 0x20, 0x00390001) && PostMessage(window, 0x101, 0x20, unchecked((int)0xC0390001))
+            : PostMessage(window, 0x201, 1, xy) && PostMessage(window, 0x202, 0, xy);
+        if (!sent) throw new Exception("Window rejected input.");
+    }
+
+    static void Run(string[] args)
+    {
+        pid = Desktop.Launch(args[0], args[1], args[2]);
+        string line;
+        while ((line = Console.ReadLine()) != null)
+        {
+            if (line == "look") Console.WriteLine(Json.Serialize(Look()));
+            else
+            {
+                var parts = line.Split(' ');
+                Click(long.Parse(parts[0]), int.Parse(parts[1]), int.Parse(parts[2]),
+                    parts.Length == 4 ? Encoding.UTF8.GetString(Convert.FromBase64String(parts[3])) : null);
+                Console.WriteLine("{}");
+            }
+        }
+    }
+
+    static int Main(string[] args)
+    {
+        Console.OutputEncoding = new UTF8Encoding(false);
+        SetProcessDPIAware();
+        // Use a fresh thread without any windows or hooks for SetThreadDesktop.
+        int code = 0;
+        var thread = new Thread(delegate() {
+            try { Run(args); }
+            catch (Exception e) { Console.WriteLine(Json.Serialize(new { error = e.Message })); code = 1; }
+        });
+        thread.Start();
+        thread.Join();
+        return code;
+    }
+}

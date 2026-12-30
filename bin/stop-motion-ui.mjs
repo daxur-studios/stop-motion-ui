@@ -10,6 +10,7 @@ import { renderScenario, rendererDir } from '../lib/render.mjs';
 import { renderGif } from '../lib/render-gif.mjs';
 import { preflightNarration } from '../lib/audio.mjs';
 import { recordingBrowser } from '../lib/browser.mjs';
+import { checkWindows } from '../lib/windows/driver.mjs';
 import { captureDemo } from '../lib/capture.mjs';
 import { captureVideo, defaultCaptureFps, defaultCaptureMode } from '../lib/video.mjs';
 import { guided } from '../lib/guided.mjs';
@@ -19,7 +20,7 @@ import { command, mediaBinary } from '../lib/system.mjs';
 import { startApp } from '../lib/app-server.mjs';
 
 const usage = `Usage: stop-motion-ui <doctor|run|capture|render|check-flicker> [recipe-or-scenario] [options]
-  doctor [recipe.mjs|ts]    Check dependencies, encoder and optional trusted recipe browser.
+  doctor [recipe.mjs|ts]    Check dependencies, encoder and optional trusted recipe prerequisites.
   doctor --host-page        Check MP4 tools for recordPage. Host Playwright supplies Chromium.
   run <recipe.mjs|ts>        Capture and render an agent-authored demo.
   capture <recipe.mjs|ts>    Capture only; retain scenario for later rendering.
@@ -98,6 +99,12 @@ async function main() {
     const continuous = recipe?.mode === 'continuous-browser-page';
     if (continuous && gif) throw new Error('GIF export requires a defineDemo screenshot recipe.');
     const checks = {};
+    if (recipe?.mode === 'windows') {
+      try {
+        await checkWindows(recipe, path.dirname(path.resolve(input)));
+        checks.windows = { ok: true, launched: false };
+      } catch (error) { checks.windows = { ok: false, error: error.message }; }
+    }
     if (continuous) {
       const narration = values.narration ?? recipe.narration ?? 'short';
       if (!['off', 'short', 'long'].includes(narration)) throw new Error('narration must be off, short or long');
@@ -132,7 +139,7 @@ async function main() {
     }
     const result = { ok: Object.values(checks).every(c => c.ok), toolVersion: pkg.version,
       ...(hostPage && { browser: { owner: 'host', required: 'chromium', checked: false } }),
-      features: ['defineVideo', 'defineDemo', 'recordPage', 'guidedSteps', 'video.focus', 'video.drag', 'video.advanceUntil', 'steppedCapture', 'recordCanvas', 'canvasShot', 'stepPageFrames', 'pointerPop', 'demo.focus', 'fitSeconds', 'dialogue', 'kokoroSpeech', 'cliSpeech', 'elevenLabsSpeech', 'reviewFrames', 'gif', 'checkFlicker', 'flickerRegions'],
+      features: ['defineVideo', 'defineDemo', 'defineWindowsDemo', 'recordPage', 'guidedSteps', 'video.focus', 'video.drag', 'video.advanceUntil', 'steppedCapture', 'recordCanvas', 'canvasShot', 'stepPageFrames', 'pointerPop', 'demo.focus', 'fitSeconds', 'dialogue', 'kokoroSpeech', 'cliSpeech', 'elevenLabsSpeech', 'reviewFrames', 'gif', 'checkFlicker', 'flickerRegions'],
       defaults: { captureMode: defaultCaptureMode, captureFps: defaultCaptureFps, guidedCaptureFps: 30, fps: 30, codec: 'hevc' }, checks };
     printResult(result, values.json);
     if (!result.ok) process.exitCode = 1;
@@ -180,7 +187,7 @@ async function main() {
       // tsx returns a CJS namespace for .ts recipes in repositories without
       // type:module; tolerate that wrapper without changing the host package.
       definition = loaded.default?.default ?? loaded.default;
-      if (!definition || typeof definition.run !== 'function') throw new Error('Recipe must default-export defineDemo or defineVideo with run: async (...) => ...');
+      if (!definition || typeof definition.run !== 'function') throw new Error('Recipe must default-export defineDemo, defineWindowsDemo or defineVideo with run: async (...) => ...');
       captureMode = definition.mode === 'continuous-browser-page' ? definition.mode : 'reconstructed-screenshots';
       if (gif && captureMode === 'continuous-browser-page') throw new Error('GIF export requires a defineDemo screenshot recipe.');
       narration = gif ? 'off' : values.narration || definition.narration || 'short';

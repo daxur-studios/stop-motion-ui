@@ -1,0 +1,39 @@
+---
+type: EngineeringRecord
+title: "Background Windows walkthroughs"
+description: "Dated decisions, findings and evidence for Background Windows walkthroughs."
+timestamp: 2026-12-30T00:00:00Z
+tags: [engineering-records]
+record_id: er-026
+scope_history_schema: 1
+plans:
+  - /docs/plans/026_background-windows.md
+performance: []
+---
+
+# Engineering Record 026: Background Windows walkthroughs
+
+Plan: [PLAN-026](/docs/plans/026_background-windows.md).
+
+## 2026-12-30 — Starting
+
+**Goal.** Let an agent record a classic Windows application without changing the input desktop.
+
+**Open decisions and assumptions.** See the current scoped review in [the plan](/docs/plans/026_background-windows.md).
+
+**Checks.** Record commands and observable outcomes. Keep functional, performance and human visual evidence distinct.
+
+## History
+
+**2026-12-30 [decision]** Use the existing screenshot manifest and speech pipeline. Keep the Windows worker in the package, compile on demand and fail closed. A previous experiment showed that an accessibility button proxy can require foreground input.
+
+**2026-12-30 [finding]** Checking another process's thread desktop was unreliable. Enumerate the explicit private desktop handle, filter by the launched process and client size, and recheck the worker desktop and target ownership before input. Windows creates zero-area helper windows.
+
+**2026-12-30 [verification]** A Windows CLI capture drove a synthetic owner-drawn roster and modal. An independent foreground observer saw zero changes across 282 samples. An agent then used screenshots to author a five-step recipe. The narrated run produced 438 frames at 30 fps with five AAC-mixed clips, selected the expected Friday duty and closed its dialog. Local flicker scan returned no alerts. Across 21,174 samples, other applications changed foreground but neither target nor worker took focus, and no desktop switches were observed. This establishes behavior on the test machine only. No production application was exercised.
+
+## Scope history
+
+<!-- tri:scope-history -->
+<!-- tri:scope-baseline state="unconfirmed" -->
+<!-- /tri:scope-baseline -->
+<!-- /tri:scope-history -->

@@ -34,3 +34,4 @@ tags: [engineering-records, index]
 | [Stepped virtual-clock video capture](/docs/engineering-records/022_stepped-capture.md) | [PLAN-022](/docs/plans/022_stepped-capture.md) |
 | [ASAP canvas recording](/docs/engineering-records/023_asap-canvas.md) | [PLAN-023](/docs/plans/023_asap-canvas.md) |
 | [Frame readiness for ASAP recording](/docs/engineering-records/024_asap-ready.md) | [PLAN-024](/docs/plans/024_asap-ready.md) |
+| [Background Windows walkthroughs](/docs/engineering-records/026_background-windows.md) | [PLAN-026](/docs/plans/026_background-windows.md) |

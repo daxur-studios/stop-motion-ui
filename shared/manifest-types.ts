@@ -213,7 +213,7 @@ export interface Manifest {
   version: string;
   capturedAt: string; // ISO timestamp
   /** Which capture backend produced this manifest. */
-  backend: 'chrome-mcp' | 'playwright';
+  backend: 'chrome-mcp' | 'playwright' | 'windows';
   viewport: {
     width: number;
     height: number;

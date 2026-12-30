@@ -379,6 +379,43 @@ Each `demo.capture`, `click`, `circle`, `scrollTo` or `waitFor` step needs a uni
 
 The MP4 renderer connects cursor moves and circles at their displayed endpoints. Waits and animated scrolls add a visible approach if their requested pointer position differs. Await the `demo` helper and use `ready` for application state. Use `defineVideo` for continuous motion and paced input.
 
+## Background Windows demos
+
+Use `defineWindowsDemo` for classic Windows programs with a stable, printable client area. This produces a **reconstructed** walkthrough. Each click changes the actual application, then the renderer animates a simulated cursor between screenshots. Only the narration goes into the soundtrack. No model, VM or Playwright browser is needed to drive the app. MP4 rendering still uses the usual headless browser and media tools.
+
+Run only a trusted, disposable test instance with synthetic data. A private desktop isolates window input, **not** files, network, user profile, audio or application side effects. Avoid single-instance programs that forward launches to another process. The worker ends the launched process tree even on failure. Never point it at unsaved work, production accounts, administrator prompts or a program that activates a separate launcher.
+
+### Try the synthetic example
+
+On 64-bit Windows, use the installed .NET Framework 4.x C# compiler. The adapter builds its own temporary worker on each capture. If local policy prevents compiling or running it, stop. The adapter has no foreground fallback.
+
+From a host with the package installed, copy [the recipe](../examples/windows.demo.mjs) and compile [the sample form](../examples/Parcel.cs) into a new, ignored directory. In PowerShell run
+
+```powershell
+$pkg = Resolve-Path ./node_modules/@daxur-studios/stop-motion-ui
+$cli = "$pkg\bin\stop-motion-ui.mjs"
+$dir = New-Item -ItemType Directory -Path artifacts/videos/parcel
+Copy-Item "$pkg\examples\windows.demo.mjs" $dir
+& "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe "/out:$dir\Parcel.exe" "$pkg\examples\Parcel.cs"
+if ($LASTEXITCODE) { throw 'Example compilation failed' }
+$recipe = "$dir\windows.demo.mjs"
+node $cli doctor $recipe --json
+node $cli capture $recipe --narration off --out $dir --json
+node $cli run $recipe --out $dir --codec h264 --json
+```
+
+Check for `defineWindowsDemo` in features and `checks.windows.ok`. Doctor checks paths without starting the target. Only the last command needs the configured [speech provider](#narration). Use `--narration off` for a silent MP4. Inspect the returned scenario and MP4. The sample refuses to show a form on the input desktop.
+
+### Adapt a desktop workflow
+
+Give the agent the executable, arguments, a safe starting state and the expected result. Start with a recipe containing just `await demo.capture({ id: 'start' })`. Run `capture --narration off`, read the returned `scenarioDir/screenshots/0001.jpg`, and add one verified action at a time. Each run starts a fresh process. Keep the final recipe for repeat runs. Verify the selected record before narrating its value, especially when rows can move.
+
+- Set `executable`, optional string array `args` and optional `cwd`. Both paths resolve relative to the recipe. The default working directory is the recipe directory. Pass a direct executable path without shell quoting.
+- In `async run({ demo, signal })`, await every step. `demo.inspect()` returns a PNG buffer in `png`, client `width` and `height`, `title`, `dialog`, process ID `pid` and visible controls with nonempty text. It adds no replay event. Use this for in-process visual decisions. Treat all returned data as private.
+- `demo.capture({ id, narration })` adds a still. `demo.click('Confirm', { id, narration })` targets one enabled button by exact caption. For painted controls, use `demo.click({ x, y }, options)` with integer pixels from the top-left of the main client, including while a dialog is open. Both return the resulting frame. No global keyboard or mouse input is sent.
+- Supply a synchronous `ready: frame => boolean` on the definition for launch or on each step for its result. Use `frame.controls.some(c => c.text === 'Booked')`, for example. A click also requires changed pixels, then two matching observations. A stable picture alone cannot prove the right record was selected. The default per-action timeout is 15 seconds, configurable via `actionTimeoutMs`.
+- Supported scope is one fixed-size main window (64–4096 pixels per axis) and one owned dialog contained inside it. Odd sizes get one pixel of padding. Hardware surfaces, animations, system menus, non-client areas and controls requiring real focus or physical input may fail or paint incompletely. Inspect screenshots before relying on a new application. Text entry, drags, scrolling and attaching to an existing session are outside this adapter.
+
 ## Compact GIFs
 
 Use `defineDemo` for a silent, looping GIF. Mark the screenshots you want with `gif: { caption, holdMs }` on their steps. For a deployment, capture the live version, the deploying state and the final version. Wait for those states through the app's readiness signals. Each `holdMs` controls how long readers see that step, independent of the real deployment time.

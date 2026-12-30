@@ -1,0 +1,52 @@
+// Synthetic WinForms rehearsal. Refuse to create any UI on the input desktop.
+using System;
+using System.Drawing;
+using System.Runtime.InteropServices;
+using System.Windows.Forms;
+
+static class Parcel
+{
+    [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
+    [DllImport("user32.dll")] static extern IntPtr GetThreadDesktop(uint id);
+    [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
+    [DllImport("user32.dll")] static extern bool GetUserObjectInformation(IntPtr desktop,
+        int index, out int value, int size, out int needed);
+
+    [STAThread] static int Main(string[] args)
+    {
+        int active, needed;
+        if (!GetUserObjectInformation(GetThreadDesktop(GetCurrentThreadId()), 6,
+            out active, sizeof(int), out needed) || active != 0) return 2;
+        SetProcessDPIAware();
+        var form = new Form { Text = args.Length > 0 ? args[0] : "Dispatch",
+            ClientSize = new Size(641, 321), Font = new Font("Segoe UI", 14),
+            StartPosition = FormStartPosition.CenterScreen, BackColor = Color.WhiteSmoke };
+        var panel = new Panel { Bounds = new Rectangle(24, 24, 592, 272), BackColor = Color.White };
+        form.Controls.Add(panel);
+        var status = new Label { Text = "Select a delivery slot", Bounds = new Rectangle(24, 22, 510, 40) };
+        var slot = new Panel { Bounds = new Rectangle(24, 84, 544, 74), BackColor = Color.MidnightBlue };
+        var confirm = new Button { Text = "Confirm", Enabled = false, Bounds = new Rectangle(384, 190, 184, 54) };
+        panel.Controls.AddRange(new Control[] { status, slot, confirm });
+        slot.Paint += delegate(object sender, PaintEventArgs e) {
+            e.Graphics.DrawString("Morning     08:00 to 10:00", form.Font, Brushes.White, 18, 22);
+        };
+        slot.MouseDown += delegate {
+            status.Text = "Morning selected";
+            slot.BackColor = Color.Teal;
+            confirm.Enabled = true;
+        };
+        confirm.Click += delegate {
+            using (var dialog = new Form { Text = "Delivery", ClientSize = new Size(330, 150),
+                StartPosition = FormStartPosition.CenterParent, Font = form.Font })
+            {
+                dialog.Controls.Add(new Label { Text = "Morning delivery booked", Bounds = new Rectangle(14, 14, 300, 40) });
+                dialog.Controls.Add(new Button { Text = "Done", DialogResult = DialogResult.OK,
+                    Bounds = new Rectangle(170, 78, 140, 48) });
+                dialog.ShowDialog(form);
+            }
+            status.Text = "Booked";
+        };
+        Application.Run(form);
+        return 0;
+    }
+}

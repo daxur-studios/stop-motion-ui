@@ -17,6 +17,8 @@ test('the npm package includes the Playwright handoff and its local references',
   const skill = 'skills/adopt-stop-motion-capture/SKILL.md';
   const doctor = `node ./node_modules/${pack.name}/${cli} doctor --host-page --json`;
   for (const file of [cli, 'lib/elevenlabs-speech.mjs', 'lib/record-page.mjs', 'lib/index.d.ts', 'dist/capture-session.mjs',
+    'lib/windows/Desktop.cs', 'lib/windows/Window.cs', 'lib/windows/driver.mjs',
+    'examples/windows.demo.mjs', 'examples/Parcel.cs',
     'lib/focus.mjs', 'lib/guided.mjs', 'examples/flight.video.mjs', 'examples/flight.html',
     'examples/playwright/playwright.demo.config.ts', 'examples/playwright/save.demo.ts']) {
     assert.ok(files.has(file), `Missing from package: ${file}`);

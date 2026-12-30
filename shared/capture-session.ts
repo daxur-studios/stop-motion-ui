@@ -35,6 +35,7 @@ import type {
 export interface CaptureSessionOptions {
   /** Directory the manifest.json + screenshots/ folder will be written into. */
   outDir: string;
+  backend?: 'playwright' | 'windows';
   viewport: { width: number; height: number };
   /** Forwarded to manifest.seed — see manifest-types.ts. */
   seed?: number;
@@ -135,7 +136,7 @@ export class CaptureSession {
     this.manifest = {
       version: '1.0.0',
       capturedAt: new Date().toISOString(),
-      backend: 'playwright',
+      backend: opts.backend ?? 'playwright',
       viewport: opts.viewport,
       ...(opts.seed !== undefined ? { seed: opts.seed } : {}),
       events: [],

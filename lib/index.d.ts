@@ -109,6 +109,33 @@ export interface DemoDefinition {
 }
 export function defineDemo(definition: DemoDefinition | DemoDefinition['run']): DemoDefinition;
 
+export interface WindowsFrame {
+  /** PNG of the client, padded on the right/bottom to even dimensions. */
+  png: Buffer;
+  width: number;
+  height: number;
+  pid: number;
+  title: string;
+  dialog: boolean;
+  controls: Array<{ text: string; button: boolean; enabled: boolean; x: number; y: number }>;
+}
+export type WindowsReady = (frame: WindowsFrame) => boolean;
+export type WindowsStep = Omit<StepOptions, 'ready' | 'radius'> & { ready?: WindowsReady };
+export interface WindowsDemo {
+  inspect(): Promise<WindowsFrame>;
+  capture(options: WindowsStep): Promise<WindowsFrame>;
+  click(target: string | { x: number; y: number }, options: WindowsStep): Promise<WindowsFrame>;
+}
+export interface WindowsDefinition extends Pick<DemoDefinition, 'seed' | 'actionTimeoutMs' | 'narration' | 'audioProvider'> {
+  /** Launch a fresh instance on an inactive desktop. Paths are recipe-relative. */
+  executable: string;
+  args?: string[];
+  cwd?: string;
+  ready?: WindowsReady;
+  run(context: { demo: WindowsDemo; signal: AbortSignal }): Promise<void>;
+}
+export function defineWindowsDemo(definition: WindowsDefinition): WindowsDefinition & { mode: 'windows' };
+
 export type PresenterSize = 'hidden' | 'pill' | 'avatar' | 'card';
 
 export type PresenterVisualizer = 'orb' | 'bars' | 'wave';

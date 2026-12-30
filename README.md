@@ -19,6 +19,8 @@ console.log(result.video, result.continuity);
 
 The [runnable flight example](examples/flight.video.mjs) shows live dragging, a conflict and dialog clicks without scripting pauses. Use [manual segments](docs/agent-cli.md#focus-and-drag) for custom timing or older builds.
 
+For classic Windows desktop apps, use [background Windows demos](docs/agent-cli.md#background-windows-demos). `defineWindowsDemo` launches a fresh instance on an inactive desktop and turns verified clicks and screenshots into a narrated replay.
+
 ## For an agent working in another repo
 
 Use the host-approved `@daxur-studios/stop-motion-ui` package. For MP4 recording you need Node 22.18+, Playwright Chromium, FFmpeg and FFprobe. A silent demo needs no speech service, Angular or game engine. See [setup and workspace paths](docs/agent-cli.md#setup).
