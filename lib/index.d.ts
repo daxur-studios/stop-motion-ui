@@ -79,7 +79,10 @@ export function elevenLabsSpeech(options?: {
   model?: string;
   timeoutMs?: number;
 }): AudioProvider & { preflight(): void };
-/** Write a WAV using the configured local CLI. Defaults to STOP_MOTION_TTS_COMMAND, then Daxur Kokoro. */
+/**
+ * Write a WAV using the configured local CLI. Defaults to STOP_MOTION_TTS_COMMAND, then the Æ voice (no effect) of
+ * the agent session making the recording, then Daxur Kokoro. An explicit command or voice always wins.
+ */
 export function cliSpeech(options?: {
   /** Full argument array including the executable, {text}, {output} and optionally {voice}. */
   command?: string[];
@@ -247,7 +250,9 @@ export interface Video<TLocator = Locator> {
   /** Drag between visible centers or by a displacement from the source center. */
   drag(source: TLocator, destination: TLocator | { offset: { x?: number; y?: number } },
     options?: { beforeDrop?: () => Promise<unknown> }): Promise<void>;
-  /** Glide to a visible main-frame control, verify its hit target, then press. */
+  /** Drag between exact viewport points, including inside iframes. */
+  dragAt(from: { x: number; y: number }, to: { x: number; y: number }): Promise<void>;
+  /** Glide to a visible control on this page or in an iframe, verify its hit target, then press. */
   click(locator: TLocator): Promise<void>;
   /** Glide to a viewport point then press, e.g. a projected scene target. */
   clickAt(x: number, y: number): Promise<void>;

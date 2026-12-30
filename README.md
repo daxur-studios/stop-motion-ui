@@ -27,7 +27,7 @@ Use the host-approved `@daxur-studios/stop-motion-ui` package. For MP4 recording
 
 For [ElevenLabs narration](skills/adopt-stop-motion-capture/references/elevenlabs.md), use `audioProvider: elevenLabsSpeech()` with a voice ID and API key. It uses Node's built-in fetch.
 
-For local narration, use `audioProvider: kokoroSpeech()`. It defaults to Daxur. Set `STOP_MOTION_TTS_COMMAND` per machine to use a different executable or argument layout with the same recipe. See [speech commands, API providers and timings](docs/agent-cli.md#narration).
+For local narration, use `audioProvider: kokoroSpeech()`. It uses the calling agent's Æ voice when available, otherwise Daxur. Set `STOP_MOTION_TTS_COMMAND` per machine to use a different executable or argument layout with the same recipe. See [speech commands, API providers and timings](docs/agent-cli.md#narration).
 
 ### Existing Playwright tests
 

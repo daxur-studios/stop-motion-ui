@@ -76,6 +76,19 @@ The installed CLI defaults to compact HEVC/H.265 video (CRF 28, `hvc1`) with AAC
 
 ## Authoring
 
+### Cursor continuity
+
+**A visible jump or frozen arrow blocks delivery of an interactive walkthrough.** Plan the player’s route before recording. Start the real and drawn pointer together with `pointer` (default 80, 80). Let it travel from the last position across narration boundaries, navigation and embedded pages. Arrive before pressing. Keep the button held through a drag and release at the destination.
+
+- Await `video.click(locator)` for controls or `video.clickAt(x, y)` for scene points. Use `video.moveTo(x, y)` for a hover. Travel automatically eases in and out. Longer trips take more time. Give the action room at 1× speed.
+- Use [locator drags](#focus-and-drag) on the main page. For sliders or embedded scenes, use `await video.dragAt({ x, y }, { x: endX, y })`. Coordinates are CSS pixels in the main viewport. Playwright’s `boundingBox()` already includes the iframe offset.
+- Check doctor for `iframeCursor` and `video.dragAt` when working with an installed version. Older builds can leave the overlay behind inside an iframe. Raw Playwright input bypasses recorder pacing. A step count, sleep or hidden cursor cannot fix that. Use readiness waits for app state.
+- Watch the exported video at normal speed or inspect consecutive decoded frames. Follow the longest move, a segment boundary and any drag. The arrow must pass through intermediate positions, agree with hover feedback and reach the target before it reacts. Fix and re-record a failed transition even if the action and pointer log passed.
+
+Static shots need no artificial movement. [Compact GIFs](#compact-gifs) use a separate renderer.
+
+### Setting up a recording
+
 Start with continuous recording. Copy [the working example](../examples/continuous.demo.mjs) and [fixture server](../examples/fixture-server.mjs) into `demos/` or point a recipe at your own app. Run commands from the host root. Only load trusted code. The optional doctor recipe argument imports the module to read browser settings. Doctor checks the selected video encoder and returns version, features and defaults. It does not start your app or test speech.
 
 The CLI creates a fresh page. Existing Playwright Test projects, fixtures and authentication do not transfer automatically. Extract reusable functions that accept a page and a click callback. Let tests call the locator normally. Pass `target => video.click(target)` from a demo. Keep business assertions in both flows and confirm the changed state before the next segment. Use synthetic data, prepare logins before capture, and check output files and failure diagnostics for private information.
@@ -182,7 +195,7 @@ export default defineVideo({
 
 Declare every segment up front and await it once, in order. `ready(page)` navigates and prepares the application before recording. Speech is resolved and cached before launching the browser, so TTS latency never becomes footage. Each segment lasts for the recorded frames. Recording continues until speech plus a short tail fits. Speech segments must use 1x. `--narration off` skips all speech requests. The short/long switch selects speech or silence as in screenshot recipes; a continuous recipe contains one authored speech variant.
 
-`video.click(locator)` waits for a visible main-frame control, scrolls it into view, glides for 0.5–1.1 seconds, checks its current bounds/hit target and presses at arrival. `video.moveTo(x, y)` and `video.clickAt(x, y)` use viewport pixels, useful for page-provided projected scene targets. Await all helpers. A click on a covered, disabled, offscreen-center or repeatedly moving control fails. For drags, see [Focus and drag](#focus-and-drag). Iframe controls and keyboard gestures are unsupported. Keep interactions at 1x. Accelerated segments reject pointer helpers. Use normal Playwright readiness conditions for real app state and `video.hold(ms)` only for authored presentation pauses. Raw `page.mouse`/`locator.click` bypass pacing and can reintroduce teleports.
+`video.click(locator)` scrolls a visible control into view, glides to its centre and checks the hit target before pressing. Covered, disabled, offscreen-centre or repeatedly moving targets fail. For iframe support and coordinate drags, see [cursor continuity](#cursor-continuity). Keep interactions at 1×. Accelerated segments reject pointer helpers. Reserve `video.hold(ms)` for presentation pauses.
 
 `speed` ranges from 1 to 20 and changes **footage time**, never simulation speed. **Fit a part into X seconds:** give a segment `fitSeconds: 8` instead of `speed`. After capture the recorder sets that segment's speed to recorded duration ÷ 8, clamped to 1–20× (never slows real time; if more than 20× would be needed it stays at 20× and logs it, `recording.json` has `fitMet`). Use it for long, variable parts such as a 40 km descent so the video length is predictable; the badge reads `FAST FORWARD`. Same rules as `speed`: no narration, no pointer helpers. Captions and a visible `3× SPEED`/`5× SPEED` badge are baked into captured frames. The pointer stays where the last helper left it during accelerated waits. Prefer semantic app actions, stable DOM locators, and page-exposed scene bounds/readiness; the recorder does not inspect Three.js internals. When navigation occurs during capture, the overlay automatically re-attaches across page loads while preserving pointer position, stage presenters, captions, and speed state.
 
@@ -438,7 +451,9 @@ For hosted [ElevenLabs narration](../skills/adopt-stop-motion-capture/references
 
 ### One Kokoro recipe on different machines
 
-Import `kokoroSpeech` and set `audioProvider: kokoroSpeech()`. With no settings, the recorder runs `daxur tts --engine kokoro --voice af_heart --out <file.wav> -- <text>`. To use a different CLI with those flags, set its name or executable path in the process running the test. Check for `cliSpeech` in doctor features before using this setting. Doctor does not synthesize audio.
+Import `kokoroSpeech` and set `audioProvider: kokoroSpeech()`. With no settings, a recording made by a Claude, Codex, Antigravity or OpenCode session uses that agent's voice from Æ Settings, without the effect added to spoken updates. To choose another agent's voice, or when one agent started another, pass `--speech-provider claude|codex|agy|opencode`. For `recordPage`, set `STOP_MOTION_SPEECH_PROVIDER` instead. An explicit `voice` or `command`, or a speaker's `audioOptions.voice`, always wins. Check for `sessionVoice` in doctor features first.
+
+Without Æ or a recognised session, the recorder runs `daxur tts --engine kokoro --voice af_heart --out <file.wav> -- <text>`. To use a different CLI with those flags, set its name or executable path in the process running the test. Check for `cliSpeech` in doctor features before using this setting. Doctor does not synthesize audio.
 
 ```powershell
 $env:STOP_MOTION_TTS_COMMAND = 'work-cli'
