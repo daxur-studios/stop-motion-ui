@@ -85,3 +85,10 @@ Plan: [PLAN-022](/docs/plans/022_stepped-capture.md).
 - **Timing (two runs each, alternating, shared queue):** 150 rover frames took 35.6 and 36.8 s in software, 7.8 to 8.4 s on AMD and 6.6 to 7.6 s on NVIDIA. 72 Space Program giant-weather frames took 3.9 and 3.6 s on AMD, 3.2 and 3.0 s on NVIDIA.
 - **Decision:** `lib/browser.mjs` adds `--enable-gpu --force-high-performance-gpu` to CLI-owned recording browsers. SwiftShader, `--disable-gpu` or an explicit GPU preference opts out. `recordPage` hosts still own their browser.
 - **Checks:** 77 of 79 tests passed and one optional case skipped. `continuous CLI retains real footage` failed in the grouped run, then passed alone on both old and new code. A recording with no options reported NVIDIA.
+
+### 2026-12-30 — Keep the pointer visible throughout iframe travel
+
+- In a game walkthrough the real mouse and saved pointer track moved, but the painted cursor stayed behind until the next segment. Child-frame pointer events never reached the top document’s overlay.
+- The recorder now paints each paced move and press at the viewport position before capture. Long moves accelerate, cruise and brake with a peak of 1,000 CSS pixels per second (at most 42 per stepped frame at 24 fps). The guided duration check follows travel distance. Longer trips can extend a segment.
+- Manual `video.click` accepts iframe locators. `video.dragAt(from, to)` handles sliders and projected scene points. Locator drags and focus cues still require main-frame controls.
+- The package build and 22 tests passed across iframe-cursor, stepped-capture, guided, gestures, pointer-pop and dialogue-and-navigation. The new Chromium test checks actual JPEG pixels for intermediate positions and the drag ring, plus real click and drag coordinates. No full-suite, performance or human acceptance claim.
