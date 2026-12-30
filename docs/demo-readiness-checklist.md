@@ -2,6 +2,8 @@
 
 Pre-flight checklist for prepping any repo/UI before recording a stop-motion-ui demo of it.
 
+For interactive videos, verify [cursor continuity](agent-cli.md#cursor-continuity) in the export. Include a long move and any iframe or drag transition.
+
 ## Stable element targeting
 
 - Add `data-testid` (or `data-stopmotion-id`) attributes to key interactive elements — buttons, inputs, nav items, modals

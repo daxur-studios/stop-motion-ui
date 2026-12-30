@@ -5,6 +5,8 @@ description: Record an existing Playwright Test workflow with recordPage, create
 
 # Stop Motion UI demos
 
+**Interactive video priority** — Follow [cursor continuity](../../docs/agent-cli.md#cursor-continuity). Plan the player’s path and check the exported frames. Fix any jump or freeze before sharing.
+
 Read the host instructions and [setup](../../docs/agent-cli.md#setup). From the host project, locate the approved package with `node -p "require.resolve('@daxur-studios/stop-motion-ui')"`. Adjust the paths below for hoisting. If the package is missing or doctor fails, report the cause and follow the host's setup policy. Avoid `npx` fallback and global copies.
 
 Use a permitted app URL and synthetic data. Keep sign-in outside capture. Start a rehearsal with `narration: 'off'` or CLI `--narration off`. Follow host requirements for final narration. Check what may be attached, uploaded or sent to speech providers.
@@ -83,7 +85,7 @@ For speech, follow the host’s provider choice. Only for approved ElevenLabs na
 
 Each run has an isolated output folder, so retries preserve earlier evidence and authored text. On failure, read the reported stage/step, `run.log` and any `scenario/failure.png` before retrying. Correct the actual failure; do not replace readiness conditions with guessed sleeps.
 
-For continuous recipes, await `video.segment` and its `click`, `clickAt` or `moveTo` helpers. They initialize real/drawn pointer positions together, pace movement in wall time and press at arrival; raw locator/mouse actions bypass that guarantee. Keep input and speech at 1x. Mark parked-pointer waits/travel with `speed: 3` or `5`; the baked-in speed badge describes footage retiming, not simulation speed. Wait on actual game/app conditions, use `video.hold` only for presentation pauses, and prefer page-exposed semantic actions or projected bounds over walking a Three.js scene graph. The package prepares speech before capture and extends a narrated segment if needed. It records the browser page and supplied/generated narration, not game/system audio. `render` reuses a retained source scenario and `timeline.json` records source/output mapping.
+For continuous recipes, await `video.segment` and the recorder’s pointer helpers inside it. Keep input and speech at 1x. Mark parked-pointer waits/travel with `speed: 3` or `5`; the baked-in speed badge describes footage retiming, not simulation speed. Wait on actual game/app conditions, use `video.hold` only for presentation pauses, and prefer page-exposed semantic actions or projected bounds over walking a Three.js scene graph. The package prepares speech before capture and extends a narrated segment if needed. It records the browser page and supplied/generated narration, not game/system audio. `render` reuses a retained source scenario and `timeline.json` records source/output mapping.
 
 Optional presenter stage for `defineVideo`: when a walkthrough has longer spoken explanations, Q&A back-and-forth, or benefits from a speaker presence without cluttering short silent demos, recipe authors can add `speakers`, sequential `dialogue` turns, corner presenter sizes (`hidden`, `pill`, `avatar`, `card`), avatar-free audio-reactive voice visualizers (`orb`, `bars`, `wave`), or cursor-anchored dwell popups (`anchor: 'cursor'`). See [Presenters and multi-speaker dialogue](../../docs/agent-cli.md#presenters-and-multi-speaker-dialogue), [the portrait Q&A example](../../examples/multi-speaker-qa.video.mjs) and [the voice-visualizer + cursor example](../../examples/voice-visualizer-qa.video.mjs).
 

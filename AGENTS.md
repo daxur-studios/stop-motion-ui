@@ -1,5 +1,7 @@
 # Repository instructions for agents
 
+**Interactive video priority** — Plan how a player reaches each control. A jumping or frozen cursor blocks delivery. Follow [cursor continuity](docs/agent-cli.md#cursor-continuity) and verify the arrow in the exported frames.
+
 ## Project overview
 
 Stop Motion UI records Playwright walkthroughs of web apps and games as MP4s. Use `defineVideo` for continuous footage. `defineDemo` reconstructs screenshots for MP4 or GIF. The replay apps, source exporters, settings page and local speech server have retired. Use supplied audio or external CLI providers. Keep existing local credentials and historical scenario assets private.
@@ -36,6 +38,6 @@ Keep completed, abandoned and superseded Plans and ERs as history. Update the Pl
 - Separate functional checks, performance measurements and human visual acceptance. A screenshot or video can support visual review; it does not establish performance.
 - Record what was actually run and its observable result in the ER. State when browser, display, service or provider limitations prevented a check.
 - For capture scripts, wait on application readiness and settled animations rather than fixed sleeps where the app exposes those signals. Stage generated screenshots outside folders watched by the dev server, then publish them after capture finishes.
-- Keep the displayed cursor continuous across every action boundary. Cursor pacing is a code guarantee, not a guessed readiness sleep. For continuous capture, match the initial real/drawn positions and use awaited, timed movement before input; a Playwright step count alone is insufficient. See [cursor authoring guidance](docs/agent-cli.md#authoring). Compact HEVC exports are now the default; use `--codec h264` when a client needs it.
+- Compact HEVC exports are the default. Use `--codec h264` when a client needs it.
 - Preserve the difference between simulated replays (screenshots plus generated cursor motion) and direct screen/video recordings. Do not claim Stop Motion UI is integrated with `triangular-engine/testing`; that remains an exploration in Plan 002.
 - Follow the owner's global `work-practices/commits-and-review.md` for local staging, commits, worktrees and merges. If unavailable, leave changes unstaged for review. Push only on request.
