@@ -31,6 +31,10 @@ Plan: [PLAN-026](/docs/plans/026_background-windows.md).
 
 **2026-12-30 [verification]** A Windows CLI capture drove a synthetic owner-drawn roster and modal. An independent foreground observer saw zero changes across 282 samples. An agent then used screenshots to author a five-step recipe. The narrated run produced 438 frames at 30 fps with five AAC-mixed clips, selected the expected Friday duty and closed its dialog. Local flicker scan returned no alerts. Across 21,174 samples, other applications changed foreground but neither target nor worker took focus, and no desktop switches were observed. This establishes behavior on the test machine only. No production application was exercised.
 
+**2026-12-31 [verification]** The packaged parcel example passed the inactive-desktop check, nested painted control, exact captions, owned dialog and odd-size padding. Tests verified process exit after success, a disabled button, a no-change timeout and abort. Decoded consecutive roster frames showed the arrow crossing the window and reaching Next before the sheet changed. Human acceptance pending.
+
+**2026-12-31 [verification]** After integrating the latest voice and cursor work, the package build and Windows recipe doctor passed. Three browser cases failed or timed out in the initial concurrent run. The complete Node test set passed in two groups with one file at a time (83 passed, one pre-existing skip). TypeScript 7 passed using a local config extending the capture project with existing Node declarations from a previous consumer rehearsal and a typed Windows recipe. The standalone project config lacks installed Node declarations on this machine. No dependencies changed.
+
 ## Scope history
 
 <!-- tri:scope-history -->

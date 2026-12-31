@@ -13,7 +13,7 @@ performance: []
 
 # Plan 026: Background Windows walkthroughs
 
-Status: **in progress**. Evidence and decisions: [ER 026](/docs/engineering-records/026_background-windows.md).
+Status: **implemented**. Evidence and decisions: [ER 026](/docs/engineering-records/026_background-windows.md).
 
 <!-- tri:scope -->
 
@@ -35,21 +35,22 @@ Uses the common scenario in [ADR 001](../adr/ADR-001-dual-capture-backends.md).
 
 | Phase    | State   |
 | -------- | ------- |
-| capture | in_progress |
+| capture | done |
 | delivery | done |
 
-<!-- tri:review version="1" scope-hash="1d1e85fa28dc42ae923c8618c53aafa4d695a02b5636f4e04d9ec37531169e0f" reviewed="2026-12-30" reviewer="agent" -->
-<!-- tri:item id="Q1" kind="intent" applies-to="capture" blocks="capture" state="open" -->
+<!-- tri:review version="1" scope-hash="460e16aa8c0ad49049c534b77712366d80e0cb9d02b59eff4d9fa6812e354d4e" reviewed="2026-12-31" reviewer="agent" -->
+<!-- tri:item id="Q1" kind="intent" applies-to="capture" blocks="capture" state="resolved" -->
 
-- [ ] Can an inactive application respond to clicks without desktop-wide input?
+- [x] Can an inactive application respond to clicks without desktop-wide input?
   - Why it matters: A fallback to real input would interrupt other work.
-  - Next action: Check the worker against two different synthetic applications.
+  - Next action: Validate each new application on disposable data before adoption.
+  - Resolution: Verified on two synthetic applications. The adapter targets window handles and stops on unsupported input.
     <!-- /tri:item -->
     <!-- /tri:review -->
 
 ## Delivery progress
 
-Record dated milestones, evidence and material changes in the linked Engineering Record.
+Both phases passed on Windows. See the linked record for limits and outstanding human review.
 
 Scope history in the Engineering Record is append-only. Confirm a specific baseline only after
 explicit developer confirmation; document review and checked boxes do not imply confirmation.
