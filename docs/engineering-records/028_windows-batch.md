@@ -31,6 +31,10 @@ Plan: [PLAN-028](/docs/plans/028_windows-batch.md).
 
 **2026-12-31 [verification]** Package build, TypeScript 7 with local Node declarations, batch recipe doctor and all Node test files with TEST_WINDOWS_OCR=1 passed (89 passed, one existing skip). Tests covered the packaged recipe, script execution count, rejected shortcuts, wrong executable path, duplicate targets, nonzero exit, absent target, cleanup, OCR and modal interaction. No external desktop application or other Windows configuration was tested.
 
+**2026-12-31 [diagnostics]** A disposable worker that simulated a denied child handle previously returned only `Access is denied`. The CLI now identifies the batch child, its PID, `OpenProcess` and Win32 error 5 at the launch step. A real invalid executable reported the direct application and `CreateProcess`. A script returning 5 still reported a batch exit code. The error field excluded application paths and arguments. No privileges or desktop permissions changed.
+
+**2026-12-31 [verification]** Package build, TypeScript 7, doctor and a batch capture into the synthetic application passed. The capture found 188 OCR words and the observer recorded zero focus changes or desktop switches across 366 samples. Across all Node test files with OCR enabled, 89 passed and one was skipped after reruns. The browser cursor dwell assertion also failed on the unchanged base and passed in the combined run. Both Windows examples timed out when run together in that run and passed separately with unchanged timeouts. The simulated denial does not establish the cause on another machine.
+
 ## Scope history
 
 <!-- tri:scope-history -->

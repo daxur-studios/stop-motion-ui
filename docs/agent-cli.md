@@ -443,6 +443,12 @@ Check for `windowsBatch` and `checks.windows.ok` in doctor. Doctor checks paths 
 - The file click requires a synchronous `ready` predicate verifying the resulting application. The worker looks inside its private process tree for one live instance with the configured executable path, even if the script exits first. It checks the private desktop and process again before input. A failed command, competing matches, an exited target or a readiness timeout stops capture. No foreground fallback. Increase `actionTimeoutMs` for slow startup.
 - Use `batch.viewport` for an even-sized replay canvas (default 1280×720). Each client is fitted and centered. Frames, controls and OCR keep original client coordinates. Use the ordinary Windows steps after launch. For an observation-only app check, end the recipe after the file click and inspect the returned frame locally.
 
+### Diagnose a Windows launch failure
+
+For a native launch or process check failure, keep the role, Windows API and `Win32` number. For example, `Windows batch interpreter / CreateProcess failed (Win32 5)` means the worker could not start the interpreter. `Windows batch child PID 1234 / OpenProcess failed (Win32 5)` means the interpreter started and Windows denied inspection of a child. That child could be a helper. The number alone does not establish why access was denied. Keep process IDs and capture files local.
+
+`Batch failed with exit code 5` is a script result. The worker cannot infer which command failed inside the script. Check the script locally. Keep the same user privileges and private desktop during diagnosis.
+
 ### Adapt a desktop workflow
 
 Give the agent the executable, arguments, a safe starting state and the expected result. Start with a recipe containing just `await demo.capture({ id: 'start' })`. Run `capture --narration off`, read the returned `scenarioDir/screenshots/0001.jpg`, and add one verified action at a time. Each run starts a fresh process. Keep the final recipe for repeat runs. Verify the selected record before narrating its value, especially when rows can move.

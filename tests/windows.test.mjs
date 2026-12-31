@@ -101,6 +101,14 @@ test('the packaged Windows example records an inactive app and cleans up on succ
       await demo.click('Done', { id: 'return' });
     }
     const manifest = await record('scenario', walkthrough);
+    const invalid = path.join(recipeDir, 'private-name.exe');
+    await writeFile(invalid, 'invalid executable');
+    await assert.rejects(record('private-argument', walkthrough, { executable: invalid }), error => {
+      assert.match(error.message, /direct application.*CreateProcess.*Win32 (193|216)\b/);
+      for (const value of [recipeDir, 'private-name', 'private-argument', title])
+        assert.ok(!error.message.includes(value));
+      return true;
+    });
     assert.equal(manifest.backend, 'windows');
     assert.deepEqual(manifest.viewport, { width: 642, height: 322 });
     assert.deepEqual(manifest.events.map(e => e.type), ['navigate', 'click', 'click', 'click']);

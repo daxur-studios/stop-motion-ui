@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
-import { copyFile, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { copyFile, cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import sharp from 'sharp';
 import example from '../examples/windows-batch.demo.mjs';
 import { captureDemo } from '../lib/capture.mjs';
@@ -83,13 +83,15 @@ test('a batch hands off only to one expected new application on the private desk
       await enter(demo);
       await demo.click('Start parcel.bat', { id: 'launch', ready: () => true });
     };
-    await assert.rejects(capture('failed', 'exit /b 7', fail), /exit code 7/);
+    await assert.rejects(capture('failed', 'exit /b 5', fail), { message: 'Batch failed with exit code 5.' });
     await assert.rejects(capture('empty', 'exit /b 0', fail), /without the expected application/);
     await assert.rejects(capture('duplicate', launch + '\r\n' + launch, fail), /Multiple matching/);
     await copyFile(exe, path.join(recipeDir, 'Parcel.exe'));
     await assert.rejects(capture('wrong-path', launch, fail, { executable: './Parcel.exe', actionTimeoutMs: 3000 }),
       /timed out/);
     if (ocr) await capture('example', launch, example.run, { ocr });
+    await writeFile(file, launch + '\r\n');
+    await checkDeniedChild(t, recipeDir);
     for (const pid of pids) {
       for (let i = 0; i < 50; i++) {
         try { process.kill(pid, 0); } catch { break; }
@@ -98,3 +100,33 @@ test('a batch hands off only to one expected new application on the private desk
       assert.throws(() => process.kill(pid, 0), { code: 'ESRCH' });
     }
   });
+
+async function checkDeniedChild(t, recipeDir) {
+  // Simulate a denied child handle in a disposable worker without changing process permissions.
+  const scratch = fileURLToPath(new URL('../ignore/', import.meta.url));
+  await mkdir(scratch, { recursive: true });
+  const dirCopy = await mkdtemp(path.join(scratch, 'denied-'));
+  t.after(() => rm(dirCopy, { recursive: true, force: true, maxRetries: 5 }));
+  await copyFile(new URL('../lib/system.mjs', import.meta.url), path.join(dirCopy, 'system.mjs'));
+  await cp(new URL('../lib/windows', import.meta.url), path.join(dirCopy, 'windows'), { recursive: true });
+  const source = path.join(dirCopy, 'windows/Batch.cs');
+  const original = await readFile(source, 'utf8');
+  const signature = 'static extern IntPtr OpenProcess(int access, bool inherit, int pid);';
+  assert.ok(original.includes(signature));
+  await writeFile(source, original.replace(signature, [
+    'static extern void SetLastError(int error);',
+    'static IntPtr OpenProcess(int access, bool inherit, int pid) { SetLastError(5); return IntPtr.Zero; }',
+  ].join('\n')));
+  const { openWindows } = await import(pathToFileURL(path.join(dirCopy, 'windows/driver.mjs')));
+  const driver = await openWindows({ ...example, ocr: false }, recipeDir, new AbortController().signal);
+  try {
+    await driver.act('Dispatch');
+    await assert.rejects(driver.act('Start parcel.bat', () => true), error => {
+      assert.match(error.message, /batch child PID \d+.*OpenProcess.*Win32 5\b/);
+      assert.doesNotMatch(error.message, /parcel|batch demo|dispatch/i);
+      return true;
+    });
+  } finally {
+    await driver.close();
+  }
+}
