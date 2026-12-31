@@ -29,6 +29,9 @@ static class WindowExtras
     [DllImport("user32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
     static extern IntPtr CreateWindowEx(uint flags, string name, string title, uint style, int x, int y,
         int width, int height, IntPtr parent, IntPtr menu, IntPtr instance, IntPtr param);
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
+    static extern IntPtr SetWindowLongPtr(IntPtr window, int index, IntPtr value);
+    [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr window, int relation);
 
     static IntPtr Add(string name, int width, int height, uint style, uint flags, IntPtr parent)
     {
@@ -46,6 +49,20 @@ static class WindowExtras
 
     public static void Install(Form form, string scenario)
     {
+        if (scenario.StartsWith("owner-"))
+        {
+            // Attach before the form becomes visible, so no unowned frame can pass by accident.
+            form.Load += delegate {
+                const uint HiddenPopup = 0x80000000;
+                var parent = scenario == "owner-chain" ? Add("STATIC", 0, 0, HiddenPopup, 0, IntPtr.Zero) : IntPtr.Zero;
+                var owner = Add("STATIC", scenario == "owner-wide" ? 120 : 0, 0,
+                    scenario == "owner-visible" ? Popup : HiddenPopup, 0, parent);
+                SetWindowLongPtr(form.Handle, -8, owner);
+                if (GetWindow(form.Handle, 4) != owner) Environment.Exit(3);
+                if (scenario == "owner-duplicate") Add("STATIC", 240, 120, Popup | 0x00C00000, 0, owner);
+            };
+            return;
+        }
         var value = new WindowClass { name = Indicator, instance = Instance, procedure = DefaultProc };
         if (RegisterClass(ref value) == 0) throw new Win32Exception();
         Add("STATIC", 20, 20, Popup, 0, IntPtr.Zero);

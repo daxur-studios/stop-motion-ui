@@ -20,6 +20,9 @@ static class Window
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr window);
     [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr window, out Rectangle rect);
+    [StructLayout(LayoutKind.Sequential)]
+    struct WindowRect { public int left, top, right, bottom; }
+    [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr window, out WindowRect rect);
     [DllImport("user32.dll")] static extern bool ClientToScreen(IntPtr window, ref Point point);
     [DllImport("user32.dll")] static extern IntPtr ChildWindowFromPointEx(IntPtr parent, Point point, int flags);
     [DllImport("user32.dll")] static extern bool PrintWindow(IntPtr window, IntPtr dc, uint flags);
@@ -30,7 +33,7 @@ static class Window
     static extern IntPtr SendMessageTimeout(IntPtr window, int msg, int count, StringBuilder text,
         int flags, int timeout, out IntPtr result);
 
-    const int MinClient = 64, Owner = 4, Child = 5, Style = -16, ExStyle = -20;
+    const int MinClient = 64, Owner = 4, Child = 5, Style = -16, ExStyle = -20, CaptionStyle = 0x00C00000;
     static int pid;
     static IntPtr main;
     static Size size;
@@ -75,7 +78,7 @@ static class Window
     static bool Helper(IntPtr window, Rectangle client)
     {
         // Only unowned, frameless surfaces reach the helper checks.
-        const int CaptionStyle = 0x00C00000, ToolWindow = 0x80, NoActivate = 0x08000000, AppWindow = 0x40000;
+        const int ToolWindow = 0x80, NoActivate = 0x08000000, AppWindow = 0x40000;
         int style = GetWindowLong(window, Style);
         if (style == 0 || (style & CaptionStyle) != 0) return false;
         int flags = GetWindowLong(window, ExStyle);
@@ -118,19 +121,35 @@ static class Window
 #endif
         var roots = new List<IntPtr>();
         var dialogs = new List<IntPtr>();
-        // Owned dialogs can be small. Apply main-window filtering only to roots.
+        var hiddenOwners = new HashSet<IntPtr>();
         if (!EnumDesktopWindows(Desktop.Handle, delegate(IntPtr h, IntPtr unused) {
-            int owner;
-            GetWindowThreadProcessId(h, out owner);
+            int process;
+            if (GetWindowThreadProcessId(h, out process) == 0 || process != pid) return true;
+            // Some desktop frameworks give the main form an invisible, zero-size top-level owner.
+            if (!IsWindowVisible(h))
+            {
+                WindowRect rect;
+                if (GetWindow(h, Owner) == IntPtr.Zero && GetWindowRect(h, out rect) &&
+                    rect.left == rect.right && rect.top == rect.bottom) hiddenOwners.Add(h);
+                return true;
+            }
             Rectangle client;
-            if (owner == pid && IsWindowVisible(h) && GetClientRect(h, out client) &&
-                client.Width > 0 && client.Height > 0)
+            if (GetClientRect(h, out client) && client.Width > 0 && client.Height > 0)
             {
                 if (GetWindow(h, Owner) != IntPtr.Zero) dialogs.Add(h);
                 else if (!Helper(h, client)) roots.Add(h);
             }
             return true;
         }, IntPtr.Zero) && main != IntPtr.Zero) throw new Exception("Cannot enumerate private desktop.");
+        // Enumeration order is unspecified. Only use owners seen in this process on this desktop.
+        for (int i = dialogs.Count - 1; i >= 0; i--)
+        {
+            var form = dialogs[i];
+            if (!hiddenOwners.Contains(GetWindow(form, Owner)) ||
+                (GetWindowLong(form, Style) & CaptionStyle) != CaptionStyle || ClassName(form) == "#32770") continue;
+            roots.Add(form);
+            dialogs.RemoveAt(i);
+        }
         if (roots.Count == 0 && main == IntPtr.Zero) return IntPtr.Zero;
         if (roots.Count != 1 || (main != IntPtr.Zero && roots[0] != main))
             throw new Exception("Expected a single stable main window. Candidates: " +

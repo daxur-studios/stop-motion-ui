@@ -41,6 +41,10 @@ Plan: [PLAN-026](/docs/plans/026_background-windows.md).
 
 **2026-12-31 [follow-up]** The childless filter missed a 50×50 UAC Input Indicator. A synthetic popup with a child and the reported class and styles reproduced the conflicting candidates. Match the unowned, borderless popup by exact class and overlay flags even with a child. The OCR walkthrough passed while the ordinary second root and variants with a different class or style still stopped. The monitor observed no foreground changes or desktop switches over 1,086 samples. Build, doctor, TypeScript 7 and the full Node suite with TEST_WINDOWS_OCR=1 passed (86 passed, one skipped). Retesting on the affected machine remains open.
 
+**2026-12-31 [fix]** An otherwise valid main form with an invisible 0×0 owner timed out before its first frame. Recognize a captioned form only when the owner is unowned and enumerated in the same process on the private desktop. Exclude standard dialog windows. Count competing candidates and keep checking the main handle and dialog relationship before input.
+
+**2026-12-31 [verification]** The synthetic case timed out with the old worker. With the change the Windows tests completed a direct walkthrough including a dialog, rejected duplicate forms and visible, nonzero-width and nested owners, and passed the ordinary batch handoff. One batch run stopped at a process image query with Win32 error 5 and passed on retry. The cause remains unknown. A separate eight-step batch walkthrough into a synthetic app with an invisible 0×0 owner completed OCR selection and a modal round trip. No foreground changes or desktop switches occurred in 540 samples during that walkthrough. Other machines remain unverified.
+
 ## Scope history
 
 <!-- tri:scope-history -->

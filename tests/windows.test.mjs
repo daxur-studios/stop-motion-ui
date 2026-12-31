@@ -114,7 +114,7 @@ test('the packaged Windows example records an inactive app and cleans up on succ
     assert.deepEqual(manifest.events.map(e => e.type), ['navigate', 'click', 'click', 'click']);
     assert.deepEqual(manifest.events.map(e => e.id), ['start', 'morning', 'confirm', 'return']);
     assert.equal(manifest.events[1].cursor.x, 420);
-    // Keep the shipped example unchanged. Add unowned windows after its inactive-desktop guard.
+    // Keep the shipped example unchanged. Add test windows after its inactive-desktop guard.
     const source = await readFile(new URL('../examples/Parcel.cs', import.meta.url), 'utf8');
     const fixture = path.join(recipeDir, 'Extras.cs');
     const extras = path.join(recipeDir, 'Extras.exe');
@@ -124,6 +124,13 @@ test('the packaged Windows example records an inactive app and cleans up on succ
     await command(compiler, ['/nologo', '/target:winexe', '/out:' + extras, fixture,
       fileURLToPath(new URL('./WindowExtras.cs', import.meta.url))]);
     const ocr = process.env.TEST_WINDOWS_OCR === '1';
+    const owned = await record('owner-hidden', walkthrough, { executable: extras });
+    assert.deepEqual(owned.events.map(e => e.id), manifest.events.map(e => e.id));
+    await assert.rejects(record('owner-duplicate', walkthrough, { executable: extras }),
+      /Expected a single stable main window/);
+    for (const name of ['owner-wide', 'owner-visible', 'owner-chain']) {
+      await assert.rejects(record(name, walkthrough, { executable: extras, actionTimeoutMs: 1500 }), /timed out/);
+    }
     const helpers = await record('helpers', ocr ? example.run : walkthrough,
       { actionTimeoutMs: 15000, ocr, executable: extras });
     assert.deepEqual(helpers.events.map(e => e.id), manifest.events.map(e => e.id));
