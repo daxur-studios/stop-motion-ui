@@ -112,7 +112,16 @@ export interface DemoDefinition {
 }
 export function defineDemo(definition: DemoDefinition | DemoDefinition['run']): DemoDefinition;
 
+export interface WindowsWord {
+  readonly text: string;
+  readonly x: number;
+  readonly y: number;
+  readonly width: number;
+  readonly height: number;
+}
 export interface WindowsFrame {
+  /** With ocr enabled, words in the active client, measured from the main client origin. */
+  words?: readonly WindowsWord[];
   /** PNG of the client, padded on the right/bottom to even dimensions. */
   png: Buffer;
   width: number;
@@ -128,12 +137,17 @@ export interface WindowsDemo {
   inspect(): Promise<WindowsFrame>;
   capture(options: WindowsStep): Promise<WindowsFrame>;
   click(target: string | { x: number; y: number }, options: WindowsStep): Promise<WindowsFrame>;
+  /** Single-click one exact word from the last stable frame, after optional filtering. */
+  click(target: { ocr: string; where?: (word: WindowsWord) => boolean },
+    options: WindowsStep & { ready: WindowsReady }): Promise<WindowsFrame>;
 }
 export interface WindowsDefinition extends Pick<DemoDefinition, 'seed' | 'actionTimeoutMs' | 'narration' | 'audioProvider'> {
   /** Launch a fresh instance on an inactive desktop. Paths are recipe-relative. */
   executable: string;
   args?: string[];
   cwd?: string;
+  /** Read visible words with the local Windows OCR engine. Off by default. */
+  ocr?: boolean;
   ready?: WindowsReady;
   run(context: { demo: WindowsDemo; signal: AbortSignal }): Promise<void>;
 }

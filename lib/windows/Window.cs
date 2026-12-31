@@ -137,11 +137,18 @@ static class Window
         using (var frame = new Bitmap(size.Width + size.Width%2, size.Height + size.Height%2))
         {
             Paint(frame, main, Point.Empty);
+#if OCR
+            Ocr.Region = new Rectangle(Point.Empty, size);
+#endif
             if (current != main)
             {
                 var dialog = Bounds(current);
                 if (!area.Contains(dialog)) throw new Exception("Dialog extends outside captured client.");
-                Paint(frame, current, dialog.Location - (Size)area.Location);
+                var offset = dialog.Location - (Size)area.Location;
+                Paint(frame, current, offset);
+#if OCR
+                Ocr.Region = new Rectangle(offset, dialog.Size);
+#endif
             }
             frame.Save("frame.png", ImageFormat.Png);
         }
@@ -187,6 +194,9 @@ static class Window
         while ((line = Console.ReadLine()) != null)
         {
             if (line == "look") Console.WriteLine(Json.Serialize(Look()));
+#if OCR
+            else if (line == "ocr") Console.WriteLine(Json.Serialize(Ocr.Read()));
+#endif
             else
             {
                 var parts = line.Split(' ');

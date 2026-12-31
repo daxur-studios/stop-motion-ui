@@ -417,7 +417,7 @@ node $cli capture $recipe --narration off --out $dir --json
 node $cli run $recipe --out $dir --codec h264 --json
 ```
 
-Check for `defineWindowsDemo` in features and `checks.windows.ok`. Doctor checks paths without starting the target. Only the last command needs the configured [speech provider](#narration). Use `--narration off` for a silent MP4. Inspect the returned scenario and MP4. The sample refuses to show a form on the input desktop.
+Check for `defineWindowsDemo` and `windowsOcr` in features and `checks.windows.ok`. Doctor checks paths without starting the target. The example needs English OCR, which is exercised by capture. Only the last command needs the configured [speech provider](#narration). Use `--narration off` for a silent MP4. Inspect the returned scenario and MP4. The sample refuses to show a form on the input desktop.
 
 ### Adapt a desktop workflow
 
@@ -425,9 +425,36 @@ Give the agent the executable, arguments, a safe starting state and the expected
 
 - Set `executable`, optional string array `args` and optional `cwd`. Both paths resolve relative to the recipe. The default working directory is the recipe directory. Pass a direct executable path without shell quoting.
 - In `async run({ demo, signal })`, await every step. `demo.inspect()` returns a PNG buffer in `png`, client `width` and `height`, `title`, `dialog`, process ID `pid` and visible controls with nonempty text. It adds no replay event. Use this for in-process visual decisions. Treat all returned data as private.
-- `demo.capture({ id, narration })` adds a still. `demo.click('Confirm', { id, narration })` targets one enabled button by exact caption. For painted controls, use `demo.click({ x, y }, options)` with integer pixels from the top-left of the main client, including while a dialog is open. Both return the resulting frame. No global keyboard or mouse input is sent.
+- `demo.capture({ id, narration })` adds a still. `demo.click('Confirm', { id, narration })` targets one enabled button by exact caption. For painted text, prefer [OCR targeting](#target-painted-words). As a last resort use `demo.click({ x, y }, options)` with integer pixels from the top-left of the main client, including while a dialog is open. Both return the resulting frame. No global keyboard or mouse input is sent.
 - Supply a synchronous `ready: frame => boolean` on the definition for launch or on each step for its result. Use `frame.controls.some(c => c.text === 'Booked')`, for example. A click also requires changed pixels, then two matching observations. A stable picture alone cannot prove the right record was selected. The default per-action timeout is 15 seconds, configurable via `actionTimeoutMs`.
 - Supported scope is one fixed-size main window (64–4096 pixels per axis) and one owned dialog contained inside it. Odd sizes get one pixel of padding. Hardware surfaces, animations, system menus, non-client areas and controls requiring real focus or physical input may fail or paint incompletely. Inspect screenshots before relying on a new application. Text entry, drags, scrolling and attaching to an existing session are outside this adapter.
+
+### Target painted words
+
+Prefer exact native captions on standard buttons. For grids that only paint text, set `ocr: true` in `defineWindowsDemo`. The worker uses local Windows OCR with the current profile's supported languages. It requires the Windows metadata files and a matching recognition language. It uses neither a separate SDK nor an online service. Ordinary recipes leave OCR off. No model runs during playback.
+
+Start with a capture-only recipe on disposable QA data. Confirm a fresh instance paints a meaningful image on the inactive desktop. Compare the screenshot to `frame.words` locally. Stop on missing labels or inaccurate recognition. Keep the screenshots, recognized text and logs private. Each word has `text` and a rectangle (`x, y, width, height`) in main-client pixels. A modal restricts recognition to its own client. The adapter keeps word arrays out of the scenario manifest.
+
+For a unique painted word use `demo.click({ ocr: 'Morning' }, { id: 'pick', ready: selected })` as in the [parcel recipe](../examples/windows.demo.mjs). Matching is case-sensitive and exact, one word at a time. A synchronous `where` filter can narrow repeated matches. Only literal true passes. A missing or repeated match, changed window or changed pixels since the latest observation stops the click. A click still changes the real app. Supply a synchronous `ready` check for the expected result. Failure after input cannot undo it. OCR runs on stable frames before readiness checks.
+
+For a repeating grid, copy [windows-grid.mjs](../examples/windows-grid.mjs) beside the recipe. This example assumes equal-width columns with centered headers and equally spaced blocks with top-aligned row labels. Validate the full set of headings, current page and date context first. Recompute from the latest returned frame after every navigation. Adapt these assumptions and the resulting status check to the app.
+
+```js
+import { gridBlock } from './windows-grid.mjs';
+
+// Inside the recipe, after navigating to a known test page
+const frame = await demo.capture({ id: 'grid' });
+const columns = frame.words.filter(w => /^BAY[1-3]$/.test(w.text));
+const rows = frame.words.filter(w => /^(MON|TUE|WED)$/.test(w.text));
+if (frame.dialog || columns.length !== 3 || rows.length !== 3) throw Error('Unexpected grid');
+const where = gridBlock({ columns, rows, column: 'BAY2', row: 'TUE' });
+await demo.click({ ocr: 'LEE', where }, {
+  id: 'select',
+  ready: f => !f.dialog && f.controls.some(c => c.text === 'Selected TUE / BAY2 / LEE'),
+});
+```
+
+OCR may miss one of two duplicates. Validate the expected contents of the block too. If identity remains uncertain, stop and use a read-only app integration. Avoid guessing, double-clicks and automatic retries.
 
 ## Compact GIFs
 

@@ -35,3 +35,4 @@ tags: [plans, index]
 | [ASAP canvas recording](/docs/plans/023_asap-canvas.md) | archived | [ER 023](/docs/engineering-records/023_asap-canvas.md) |
 | [Frame readiness for ASAP recording](/docs/plans/024_asap-ready.md) | implemented | [ER 024](/docs/engineering-records/024_asap-ready.md) |
 | [Background Windows walkthroughs](/docs/plans/026_background-windows.md) | implemented | [ER 026](/docs/engineering-records/026_background-windows.md) |
+| [Windows OCR targeting](/docs/plans/027_windows-ocr.md) | implemented | [ER 027](/docs/engineering-records/027_windows-ocr.md) |

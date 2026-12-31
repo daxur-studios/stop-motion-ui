@@ -4,11 +4,12 @@ const shows = text => frame => frame.controls.some(control => control.text === t
 
 export default defineWindowsDemo({
   executable: './Parcel.exe',
+  ocr: true,
   audioProvider: kokoroSpeech(),
   async run({ demo }) {
     await demo.capture({ id: 'start', narration: 'Choose a delivery slot.' });
-    // The blue panel is owner-drawn. Use a point from the client screenshot.
-    await demo.click({ x: 420, y: 140 }, {
+    // The blue panel paints its own text. Stop if the word is missing or repeated.
+    await demo.click({ ocr: 'Morning' }, {
       id: 'morning', ready: shows('Morning selected'),
       narration: 'Select the morning slot, from eight until ten.',
     });

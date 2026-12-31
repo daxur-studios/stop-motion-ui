@@ -8,7 +8,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { defineWindowsDemo } from '../lib/index.mjs';
 import { captureDemo } from '../lib/capture.mjs';
 import { command } from '../lib/system.mjs';
-import { checkWindows, quote, resolveTarget } from '../lib/windows/driver.mjs';
+import { gridBlock } from '../examples/windows-grid.mjs';
+import { checkOcrFrame, checkWindows, quote, resolveTarget } from '../lib/windows/driver.mjs';
 import example from '../examples/windows.demo.mjs';
 
 test('Windows targets reject ambiguous, disabled and off-client clicks', () => {
@@ -21,6 +22,35 @@ test('Windows targets reject ambiguous, disabled and off-client clicks', () => {
   frame.controls.push(ok);
   assert.throws(() => resolveTarget('OK', frame), /one enabled/);
   assert.throws(() => resolveTarget('OK', { ...frame, controls: [{ ...ok, enabled: false }] }), /one enabled/);
+});
+
+test('OCR targets require one exact match within a synchronous filter', () => {
+  const word = { text: 'LEE', x: 10, y: 15, width: 30, height: 12 };
+  const frame = { width: 200, height: 100, words: [word, { ...word, x: 110 }] };
+  assert.deepEqual(resolveTarget({ ocr: 'LEE', where: w => w.x > word.x }, frame), { x: 125, y: 21 });
+  assert.throws(() => resolveTarget({ ocr: 'LEE' }, frame), /found 2/);
+  assert.throws(() => resolveTarget({ ocr: 'LEE', where: async () => true }, frame), /found 0/);
+  for (const ocr of ['lee', 'LE', '', null]) assert.throws(() => resolveTarget({ ocr }, frame));
+  assert.throws(() => resolveTarget({ ocr: 'LEE' }, { ...frame, words: [{ ...word, x: 190 }] }), /inside/);
+});
+
+test('stale OCR cannot authorize a click on changed pixels or a different window', () => {
+  const previous = { window: 1, png: Buffer.from('a') };
+  checkOcrFrame(previous, 1, Buffer.from('a'));
+  assert.throws(() => checkOcrFrame(previous, 2, previous.png), /changed/);
+  assert.throws(() => checkOcrFrame(previous, 1, Buffer.from('b')), /changed/);
+});
+
+test('grid filters scope repeated words using the current row and column headings', () => {
+  const word = (text, x, y) => ({ text, x, y, width: 10, height: 10 });
+  const columns = [word('B', 150, 0), word('A', 50, 0)];
+  const rows = [word('Mon', 0, 20), word('Tue', 0, 70)];
+  const words = [word('LEE', 50, 30), word('LEE', 150, 30), word('LEE', 150, 80)];
+  const scope = { columns, rows, column: 'B', row: 'Mon' };
+  assert.deepEqual(words.filter(gridBlock(scope)), [words[1]]);
+  assert.deepEqual(words.filter(gridBlock({ ...scope, row: 'Tue' })), [words[2]]);
+  assert.throws(() => gridBlock({ ...scope, row: 'Wed' }), /Missing/);
+  assert.throws(() => gridBlock({ ...scope, columns: [...columns, columns[0]] }), /distinct/);
 });
 
 test('Windows launch requires a .exe and quotes arguments individually', async () => {
@@ -40,11 +70,11 @@ test('the packaged Windows example records an inactive app and cleans up on succ
       fileURLToPath(new URL('../examples/Parcel.cs', import.meta.url))]);
     const title = 'A "quoted" parcel\\';
     let pid;
-    async function record(name, run, controller = new AbortController(), actionTimeoutMs = 5000) {
+    async function record(name, run, controller = new AbortController(), actionTimeoutMs = 5000, ocr = false) {
       const dir = path.join(recipeDir, name);
       pid = undefined;
       try {
-        await captureDemo(defineWindowsDemo({ ...example, args: [title], actionTimeoutMs,
+        await captureDemo(defineWindowsDemo({ ...example, args: [title], actionTimeoutMs, ocr,
           async run(context) {
             const frame = await context.demo.inspect();
             pid = frame.pid;
@@ -63,12 +93,26 @@ test('the packaged Windows example records an inactive app and cleans up on succ
         }
       }
     }
-    const manifest = await record('scenario', example.run);
+    const manifest = await record('scenario', async ({ demo }) => {
+      await demo.capture({ id: 'start' });
+      await demo.click({ x: 420, y: 140 }, { id: 'morning' });
+      await demo.click('Confirm', { id: 'confirm' });
+      await demo.click('Done', { id: 'return' });
+    });
     assert.equal(manifest.backend, 'windows');
     assert.deepEqual(manifest.viewport, { width: 642, height: 322 });
     assert.deepEqual(manifest.events.map(e => e.type), ['navigate', 'click', 'click', 'click']);
     assert.deepEqual(manifest.events.map(e => e.id), ['start', 'morning', 'confirm', 'return']);
     assert.equal(manifest.events[1].cursor.x, 420);
+    if (process.env.TEST_WINDOWS_OCR === '1') {
+      const text = await record('ocr', example.run, undefined, 15000, example.ocr);
+      assert.deepEqual(text.events.map(e => e.id), manifest.events.map(e => e.id));
+      assert.ok(text.events[1].cursor.x < 200);
+      await assert.rejects(record('no-check', async ({ demo }) => {
+        await demo.capture({ id: 'start' });
+        await demo.click({ ocr: 'Morning' }, { id: 'bad' });
+      }, undefined, 15000, true), /require a ready/);
+    }
     await assert.rejects(record('disabled', async ({ demo }) => {
       await demo.capture({ id: 'start' });
       await demo.click('Confirm', { id: 'bad' });
