@@ -4,8 +4,8 @@ using System.Runtime.InteropServices;
 using System.Text;
 
 // One short-lived console worker owns exactly one desktop and one application tree.
-// No desktop switch, inherited handles, shell, elevation or attachment to existing apps.
-static class Desktop
+// No desktop switch, inherited handles, elevation or attachment to existing apps.
+static partial class Desktop
 {
     static readonly string Name = "StopMotion-" + Guid.NewGuid().ToString("N");
 
@@ -60,8 +60,16 @@ static class Desktop
     [DllImport("kernel32.dll")] static extern uint WaitForSingleObject(IntPtr handle, int milliseconds);
 
     static ProcessInfo app;
+    static IntPtr job;
 
     public static void Check()
+    {
+        CheckDesktop(Name);
+        if (app.process != IntPtr.Zero && WaitForSingleObject(app.process, 0) != 258)
+            throw new Exception("Application exited. A fresh, single-process GUI application is required.");
+    }
+
+    public static void CheckDesktop(string name)
     {
         const int UoiName = 2, UoiIo = 6;
         var actual = new StringBuilder(256);
@@ -69,22 +77,20 @@ static class Desktop
         var desktop = GetThreadDesktop(GetCurrentThreadId());
         if (desktop == IntPtr.Zero ||
             !GetUserObjectInformation(desktop, UoiName, actual, actual.Capacity * 2, out needed) ||
-            actual.ToString() != Name ||
+            !name.StartsWith("StopMotion-", StringComparison.Ordinal) || actual.ToString() != name ||
             !GetUserObjectInformation(desktop, UoiIo, out active, sizeof(int), out needed) || active != 0)
             throw new Exception("Expected the private inactive desktop. Stopping without foreground input.");
-        if (app.process != IntPtr.Zero && WaitForSingleObject(app.process, 0) != 258)
-            throw new Exception("Application exited. A fresh, single-process GUI application is required.");
     }
 
     public static IntPtr Handle { get; private set; }
 
-    public static int Launch(string exe, string command, string cwd)
+    public static int Launch(string exe, string command, string cwd, bool folder)
     {
         // Give the worker the only job handle. Windows closes it at process exit,
         // including a timeout, broken pipe or crash. Children inherit membership.
         const uint KillOnJobClose = 0x2000;
         var limits = new ExtendedLimits { flags = KillOnJobClose };
-        var job = CreateJobObject(IntPtr.Zero, null);
+        job = CreateJobObject(IntPtr.Zero, null);
         if (job == IntPtr.Zero ||
             !SetInformationJobObject(job, 9, ref limits, Marshal.SizeOf(limits)) ||
             !AssignProcessToJobObject(job, GetCurrentProcess()))
@@ -95,13 +101,20 @@ static class Desktop
             ReadObjects | CreateWindow | Enumerate | WriteObjects, IntPtr.Zero);
         if (desktop == IntPtr.Zero || !SetThreadDesktop(desktop)) throw new Win32Exception();
         Handle = desktop;
+        app = Start(exe, folder ? command + " " + Name : command, cwd);
+        return app.processId;
+    }
+
+    static ProcessInfo Start(string exe, string command, string cwd)
+    {
         Check();
+        ProcessInfo process;
         const int CreateNoWindow = 0x08000000;
         var startup = new StartupInfo { size = Marshal.SizeOf(typeof(StartupInfo)), desktop = Name };
         if (!CreateProcess(exe, new StringBuilder(command), IntPtr.Zero, IntPtr.Zero,
-            false, CreateNoWindow, IntPtr.Zero, cwd, ref startup, out app))
+            false, CreateNoWindow, IntPtr.Zero, cwd, ref startup, out process))
             throw new Win32Exception();
-        CloseHandle(app.thread);
-        return app.processId;
+        CloseHandle(process.thread);
+        return process;
     }
 }

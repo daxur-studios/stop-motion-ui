@@ -20,6 +20,7 @@ console.log(result.video, result.continuity);
 The [runnable flight example](examples/flight.video.mjs) shows live dragging, a conflict and dialog clicks without scripting pauses. Use [manual segments](docs/agent-cli.md#focus-and-drag) for custom timing or older builds.
 
 For classic Windows desktop apps, use [background Windows demos](docs/agent-cli.md#background-windows-demos). `defineWindowsDemo` launches a fresh instance on an inactive desktop and turns verified clicks and screenshots into a narrated replay.
+For applications started by a trusted local script, [record the folder and batch launch](docs/agent-cli.md#launch-an-app-through-a-batch-file) and continue in the new application.
 
 ## For an agent working in another repo
 

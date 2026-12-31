@@ -36,3 +36,4 @@ tags: [engineering-records, index]
 | [Frame readiness for ASAP recording](/docs/engineering-records/024_asap-ready.md) | [PLAN-024](/docs/plans/024_asap-ready.md) |
 | [Background Windows walkthroughs](/docs/engineering-records/026_background-windows.md) | [PLAN-026](/docs/plans/026_background-windows.md) |
 | [Windows OCR targeting](/docs/engineering-records/027_windows-ocr.md) | [PLAN-027](/docs/plans/027_windows-ocr.md) |
+| [Windows batch walkthroughs](/docs/engineering-records/028_windows-batch.md) | [PLAN-028](/docs/plans/028_windows-batch.md) |

@@ -144,6 +144,9 @@ export interface WindowsDemo {
 export interface WindowsDefinition extends Pick<DemoDefinition, 'seed' | 'actionTimeoutMs' | 'narration' | 'audioProvider'> {
   /** Launch a fresh instance on an inactive desktop. Paths are recipe-relative. */
   executable: string;
+  /** Start with a private folder view. file is root-relative. executable is the expected new app.
+   * Omit args and cwd. Click each path component by name and supply ready on the final click. */
+  batch?: { root: string; file: string; viewport?: { width: number; height: number } };
   args?: string[];
   cwd?: string;
   /** Read visible words with the local Windows OCR engine. Off by default. */

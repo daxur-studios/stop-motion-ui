@@ -34,6 +34,9 @@ static class Window
     static int pid;
     static IntPtr main;
     static Size size;
+#if BATCH
+    static string batch, expectedExe;
+#endif
     static readonly JavaScriptSerializer Json = new JavaScriptSerializer();
 
     static void Check(IntPtr window)
@@ -106,6 +109,13 @@ static class Window
     static IntPtr Current()
     {
         Desktop.Check();
+#if BATCH
+        if (batch == null)
+        {
+            pid = Desktop.Follow(expectedExe);
+            if (pid == 0) return IntPtr.Zero;
+        }
+#endif
         var roots = new List<IntPtr>();
         var dialogs = new List<IntPtr>();
         // Owned dialogs can be small. Apply main-window filtering only to roots.
@@ -227,7 +237,11 @@ static class Window
 
     static void Run(string[] args)
     {
-        pid = Desktop.Launch(args[0], args[1], args[2]);
+#if BATCH
+        batch = args[3];
+        expectedExe = args[4];
+#endif
+        pid = Desktop.Launch(args[0], args[1], args[2], args.Length == 5);
         string line;
         while ((line = Console.ReadLine()) != null)
         {
@@ -238,17 +252,33 @@ static class Window
             else
             {
                 var parts = line.Split(' ');
-                Click(long.Parse(parts[0]), int.Parse(parts[1]), int.Parse(parts[2]),
-                    parts.Length == 4 ? Encoding.UTF8.GetString(Convert.FromBase64String(parts[3])) : null);
+                var label = parts.Length == 4 ? Encoding.UTF8.GetString(Convert.FromBase64String(parts[3])) : null;
+                Click(long.Parse(parts[0]), int.Parse(parts[1]), int.Parse(parts[2]), label);
+#if BATCH
+                if (batch != null && label == System.IO.Path.GetFileName(batch))
+                {
+                    Desktop.RunBatch(batch);
+                    batch = null;
+                    main = IntPtr.Zero;
+                    size = Size.Empty;
+                }
+#endif
                 Console.WriteLine("{}");
             }
         }
     }
 
-    static int Main(string[] args)
+    [STAThread] static int Main(string[] args)
     {
-        Console.OutputEncoding = new UTF8Encoding(false);
         SetProcessDPIAware();
+#if BATCH
+        if (args[0] == "--folder")
+        {
+            try { return Folder.Show(args[1], args[2], args[3]); }
+            catch (Exception) { return 1; } // Never show a crash dialog on a failed folder read.
+        }
+#endif
+        Console.OutputEncoding = new UTF8Encoding(false);
         // Use a fresh thread without any windows or hooks for SetThreadDesktop.
         int code = 0;
         var thread = new Thread(delegate() {

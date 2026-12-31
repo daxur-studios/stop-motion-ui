@@ -19,6 +19,7 @@ test('the npm package includes the Playwright handoff and its local references',
   for (const file of [cli, 'lib/elevenlabs-speech.mjs', 'lib/record-page.mjs', 'lib/index.d.ts', 'dist/capture-session.mjs',
     'lib/windows/Ocr.cs', 'examples/windows-grid.mjs', 'lib/windows/Desktop.cs', 'lib/windows/Window.cs', 'lib/windows/driver.mjs',
     'examples/windows.demo.mjs', 'examples/Parcel.cs',
+    'lib/windows/Folder.cs', 'lib/windows/Batch.cs', 'lib/windows/batch.mjs', 'examples/windows-batch.demo.mjs',
     'lib/focus.mjs', 'lib/guided.mjs', 'examples/flight.video.mjs', 'examples/flight.html',
     'examples/playwright/playwright.demo.config.ts', 'examples/playwright/save.demo.ts']) {
     assert.ok(files.has(file), `Missing from package: ${file}`);

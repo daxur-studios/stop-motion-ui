@@ -396,7 +396,7 @@ The MP4 renderer connects cursor moves and circles at their displayed endpoints.
 
 Use `defineWindowsDemo` for classic Windows programs with a stable, printable client area. This produces a **reconstructed** walkthrough. Each click changes the actual application, then the renderer animates a simulated cursor between screenshots. Only the narration goes into the soundtrack. No model, VM or Playwright browser is needed to drive the app. MP4 rendering still uses the usual headless browser and media tools.
 
-Run only a trusted, disposable test instance with synthetic data. A private desktop isolates window input, **not** files, network, user profile, audio or application side effects. Avoid single-instance programs that forward launches to another process. The worker ends the launched process tree even on failure. Never point it at unsaved work, production accounts, administrator prompts or a program that activates a separate launcher.
+Run only a trusted, disposable test instance with synthetic data. A private desktop isolates window input, **not** files, network, user profile, audio or application side effects. Avoid single-instance programs that forward launches to another process. The worker ends the launched process tree even on failure. Never point it at unsaved work, production accounts, administrator prompts or programs that redirect to an existing session.
 
 ### Try the synthetic example
 
@@ -418,6 +418,30 @@ node $cli run $recipe --out $dir --codec h264 --json
 ```
 
 Check for `defineWindowsDemo` and `windowsOcr` in features and `checks.windows.ok`. Doctor checks paths without starting the target. The example needs English OCR, which is exercised by capture. Only the last command needs the configured [speech provider](#narration). Use `--narration off` for a silent MP4. Inspect the returned scenario and MP4. The sample refuses to show a form on the input desktop.
+
+### Launch an app through a batch file
+
+Use [the batch recipe](../examples/windows-batch.demo.mjs) for a walkthrough from a folder to a startup script to one new application. A private Windows file view displays real folder entries, including nearby directories, batch filenames and modification dates. Check the directory for sensitive names before recording. It never opens Windows Explorer or takes over a running window. The movie shows the folder navigation and the resulting app. It omits the command prompt and intermediate splash screens.
+
+After compiling the parcel example above, rehearse in a fresh directory from the same PowerShell session.
+
+```powershell
+$trial = New-Item -ItemType Directory -Path artifacts/videos/batch
+$folder = New-Item -ItemType Directory -Path "$trial/Demo files/Dispatch"
+Copy-Item "$dir/Parcel.exe" $folder
+Set-Content -LiteralPath "$folder/Start parcel.bat" -Encoding ascii -Value '@start "" ".\Parcel.exe"'
+Copy-Item "$pkg/examples/windows-batch.demo.mjs" $trial
+$recipe = "$trial/windows-batch.demo.mjs"
+node $cli doctor $recipe --json
+node $cli capture $recipe --narration off --out $trial --json
+```
+
+Check for `windowsBatch` and `checks.windows.ok` in doctor. Doctor checks paths without running the script. **Capture and run execute the real batch file** when the recipe clicks it. Review the script and its dependencies first. Use only trusted local files, disposable test data and a noninteractive startup route. File writes, network calls and launches through a broker can affect your normal session. Never use an installer, elevation prompt, Explorer or a launcher that reuses an existing instance.
+
+- Set `batch.root` to the starting directory and `executable` to the expected application's full path. Both resolve relative to the recipe. Set `batch.file` to the path from that root, such as `Dispatch/Start parcel.bat`. Use exact on-disk names, no redirects or traversal. Use letters, digits, spaces, dots, underscores, hyphens or parentheses in the script basename. Both `.bat` and `.cmd` work.
+- Omit `args` and `cwd`. The script runs once in its own directory. Put application arguments in the script. A definition-level `ready` checks the initial folder. Start with `demo.capture`, then click each successive path component by exact caption. The private view shows up to seven adjacent folders or scripts and enables only the next entry. Coordinates and OCR targets are unavailable until the app opens.
+- The file click requires a synchronous `ready` predicate verifying the resulting application. The worker looks inside its private process tree for one live instance with the configured executable path, even if the script exits first. It checks the private desktop and process again before input. A failed command, competing matches, an exited target or a readiness timeout stops capture. No foreground fallback. Increase `actionTimeoutMs` for slow startup.
+- Use `batch.viewport` for an even-sized replay canvas (default 1280×720). Each client is fitted and centered. Frames, controls and OCR keep original client coordinates. Use the ordinary Windows steps after launch. For an observation-only app check, end the recipe after the file click and inspect the returned frame locally.
 
 ### Adapt a desktop workflow
 
