@@ -71,14 +71,18 @@ static class Window
 
     static bool Helper(IntPtr window, Rectangle client)
     {
-        // Input indicators can appear before the form. Only consider unowned, frameless
-        // surfaces without child controls. Never rank competing forms by size or order.
+        // Only unowned, frameless surfaces reach the helper checks.
         const int CaptionStyle = 0x00C00000, ToolWindow = 0x80, NoActivate = 0x08000000, AppWindow = 0x40000;
         int style = GetWindowLong(window, Style);
-        if (style == 0 || (style & CaptionStyle) != 0 || GetWindow(window, Child) != IntPtr.Zero)
-            return false;
-        if (client.Width < MinClient || client.Height < MinClient) return true;
+        if (style == 0 || (style & CaptionStyle) != 0) return false;
         int flags = GetWindowLong(window, ExStyle);
+        // This input overlay can have a child. Match the class and popup styles, never the title.
+        const int Popup = unchecked((int)0x80000000), Topmost = 8, Transparent = 0x20, Layered = 0x80000;
+        const int Overlay = NoActivate | Topmost | Transparent | Layered;
+        if ((style & Popup) != 0 && (flags & (Overlay | AppWindow)) == Overlay &&
+            ClassName(window) == "UAC Input Indicator") return true;
+        if (GetWindow(window, Child) != IntPtr.Zero) return false;
+        if (client.Width < MinClient || client.Height < MinClient) return true;
         return (flags & (ToolWindow | NoActivate | AppWindow)) == (ToolWindow | NoActivate);
     }
 

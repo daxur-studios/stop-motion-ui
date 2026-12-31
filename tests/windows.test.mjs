@@ -112,28 +112,19 @@ test('the packaged Windows example records an inactive app and cleans up on succ
     const extras = path.join(recipeDir, 'Extras.exe');
     const start = 'Application.Run(form);';
     assert.ok(source.includes(start));
-    await writeFile(fixture, source.replace(start, `
-        var small = new Extra(20, 20, 0);
-        var tool = new Extra(120, 90, 0x08000080); // WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW
-        Extra second = null;
-        if (args[1] == "second") form.Shown += delegate { second = new Extra(64, 64, 0); };
-        ${start}
-        GC.KeepAlive(small);
-        GC.KeepAlive(tool);
-        GC.KeepAlive(second);`) + `
-class Extra : NativeWindow {
-    public Extra(int width, int height, int flags) {
-        CreateHandle(new CreateParams { ClassName = "STATIC", Width = width, Height = height,
-            Style = unchecked((int)0x90000000), ExStyle = flags }); // WS_POPUP | WS_VISIBLE
-    }
-}`);
-    await command(compiler, ['/nologo', '/target:winexe', '/out:' + extras, fixture]);
+    await writeFile(fixture, source.replace(start, 'WindowExtras.Install(form, args[1]); ' + start));
+    await command(compiler, ['/nologo', '/target:winexe', '/out:' + extras, fixture,
+      fileURLToPath(new URL('./WindowExtras.cs', import.meta.url))]);
     const ocr = process.env.TEST_WINDOWS_OCR === '1';
     const helpers = await record('helpers', ocr ? example.run : walkthrough,
       { actionTimeoutMs: 15000, ocr, executable: extras });
     assert.deepEqual(helpers.events.map(e => e.id), manifest.events.map(e => e.id));
     await assert.rejects(record('second', walkthrough, { executable: extras }),
       /Expected a single stable main window.*64x64 style=/);
+    await assert.rejects(record('other-class', walkthrough, { executable: extras }),
+      /Expected a single stable main window.*STATIC 50x50 style=96000000 ex=08080028/i);
+    await assert.rejects(record('other-style', walkthrough, { executable: extras }),
+      /Expected a single stable main window.*UAC Input Indicator 50x50 style=96000000 ex=00000000/);
     if (ocr) {
       const text = await record('ocr', example.run, { actionTimeoutMs: 15000, ocr: example.ocr });
       assert.deepEqual(text.events.map(e => e.id), manifest.events.map(e => e.id));

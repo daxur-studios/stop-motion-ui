@@ -39,6 +39,8 @@ Plan: [PLAN-026](/docs/plans/026_background-windows.md).
 
 **2026-12-31 [verification]** The original worker failed on synthetic helper windows. The updated parcel test completed the OCR walkthrough with a 20×20 popup and a 120×90 non-activating tool window, then rejected a second ordinary 64×64 root in a separate run. The foreground observer saw no switches or focus changes in 876 samples during the Windows tests. The build, TypeScript 7 and doctor passed. The full Node suite with TEST_WINDOWS_OCR=1 passed 86 tests with one skip. Actual system input indicators on other machines remain unverified.
 
+**2026-12-31 [follow-up]** The childless filter missed a 50×50 UAC Input Indicator. A synthetic popup with a child and the reported class and styles reproduced the conflicting candidates. Match the unowned, borderless popup by exact class and overlay flags even with a child. The OCR walkthrough passed while the ordinary second root and variants with a different class or style still stopped. The monitor observed no foreground changes or desktop switches over 1,086 samples. Build, doctor, TypeScript 7 and the full Node suite with TEST_WINDOWS_OCR=1 passed (86 passed, one skipped). Retesting on the affected machine remains open.
+
 ## Scope history
 
 <!-- tri:scope-history -->
