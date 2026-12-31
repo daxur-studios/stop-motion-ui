@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -70,11 +70,12 @@ test('the packaged Windows example records an inactive app and cleans up on succ
       fileURLToPath(new URL('../examples/Parcel.cs', import.meta.url))]);
     const title = 'A "quoted" parcel\\';
     let pid;
-    async function record(name, run, controller = new AbortController(), actionTimeoutMs = 5000, ocr = false) {
+    async function record(name, run, { controller = new AbortController(), actionTimeoutMs = 5000,
+      ocr = false, executable = example.executable } = {}) {
       const dir = path.join(recipeDir, name);
       pid = undefined;
       try {
-        await captureDemo(defineWindowsDemo({ ...example, args: [title], actionTimeoutMs, ocr,
+        await captureDemo(defineWindowsDemo({ ...example, executable, args: [title, name], actionTimeoutMs, ocr,
           async run(context) {
             const frame = await context.demo.inspect();
             pid = frame.pid;
@@ -93,25 +94,54 @@ test('the packaged Windows example records an inactive app and cleans up on succ
         }
       }
     }
-    const manifest = await record('scenario', async ({ demo }) => {
+    async function walkthrough({ demo }) {
       await demo.capture({ id: 'start' });
       await demo.click({ x: 420, y: 140 }, { id: 'morning' });
       await demo.click('Confirm', { id: 'confirm' });
       await demo.click('Done', { id: 'return' });
-    });
+    }
+    const manifest = await record('scenario', walkthrough);
     assert.equal(manifest.backend, 'windows');
     assert.deepEqual(manifest.viewport, { width: 642, height: 322 });
     assert.deepEqual(manifest.events.map(e => e.type), ['navigate', 'click', 'click', 'click']);
     assert.deepEqual(manifest.events.map(e => e.id), ['start', 'morning', 'confirm', 'return']);
     assert.equal(manifest.events[1].cursor.x, 420);
-    if (process.env.TEST_WINDOWS_OCR === '1') {
-      const text = await record('ocr', example.run, undefined, 15000, example.ocr);
+    // Keep the shipped example unchanged. Add unowned windows after its inactive-desktop guard.
+    const source = await readFile(new URL('../examples/Parcel.cs', import.meta.url), 'utf8');
+    const fixture = path.join(recipeDir, 'Extras.cs');
+    const extras = path.join(recipeDir, 'Extras.exe');
+    const start = 'Application.Run(form);';
+    assert.ok(source.includes(start));
+    await writeFile(fixture, source.replace(start, `
+        var small = new Extra(20, 20, 0);
+        var tool = new Extra(120, 90, 0x08000080); // WS_EX_NOACTIVATE | WS_EX_TOOLWINDOW
+        Extra second = null;
+        if (args[1] == "second") form.Shown += delegate { second = new Extra(64, 64, 0); };
+        ${start}
+        GC.KeepAlive(small);
+        GC.KeepAlive(tool);
+        GC.KeepAlive(second);`) + `
+class Extra : NativeWindow {
+    public Extra(int width, int height, int flags) {
+        CreateHandle(new CreateParams { ClassName = "STATIC", Width = width, Height = height,
+            Style = unchecked((int)0x90000000), ExStyle = flags }); // WS_POPUP | WS_VISIBLE
+    }
+}`);
+    await command(compiler, ['/nologo', '/target:winexe', '/out:' + extras, fixture]);
+    const ocr = process.env.TEST_WINDOWS_OCR === '1';
+    const helpers = await record('helpers', ocr ? example.run : walkthrough,
+      { actionTimeoutMs: 15000, ocr, executable: extras });
+    assert.deepEqual(helpers.events.map(e => e.id), manifest.events.map(e => e.id));
+    await assert.rejects(record('second', walkthrough, { executable: extras }),
+      /Expected a single stable main window.*64x64 style=/);
+    if (ocr) {
+      const text = await record('ocr', example.run, { actionTimeoutMs: 15000, ocr: example.ocr });
       assert.deepEqual(text.events.map(e => e.id), manifest.events.map(e => e.id));
       assert.ok(text.events[1].cursor.x < 200);
       await assert.rejects(record('no-check', async ({ demo }) => {
         await demo.capture({ id: 'start' });
         await demo.click({ ocr: 'Morning' }, { id: 'bad' });
-      }, undefined, 15000, true), /require a ready/);
+      }, { actionTimeoutMs: 15000, ocr: true }), /require a ready/);
     }
     await assert.rejects(record('disabled', async ({ demo }) => {
       await demo.capture({ id: 'start' });
@@ -120,9 +150,9 @@ test('the packaged Windows example records an inactive app and cleans up on succ
     await assert.rejects(record('unchanged', async ({ demo }) => {
       await demo.capture({ id: 'start' });
       await demo.click({ x: 5, y: 5 }, { id: 'empty' });
-    }, undefined, 3000), { step: 'empty', message: /timed out/ });
+    }, { actionTimeoutMs: 3000 }), { step: 'empty', message: /timed out/ });
     const controller = new AbortController();
     await assert.rejects(record('cancel', async ({ demo }) => {
       await demo.capture({ id: 'cancel', ready: () => { controller.abort(); return false; } });
-    }, controller), { name: 'AbortError' });
+    }, { controller }), { name: 'AbortError' });
   });

@@ -35,6 +35,10 @@ Plan: [PLAN-026](/docs/plans/026_background-windows.md).
 
 **2026-12-31 [verification]** After integrating the latest voice and cursor work, the package build and Windows recipe doctor passed. Three browser cases failed or timed out in the initial concurrent run. The complete Node test set passed in two groups with one file at a time (83 passed, one pre-existing skip). TypeScript 7 passed using a local config extending the capture project with existing Node declarations from a previous consumer rehearsal and a typed Windows recipe. The standalone project config lacks installed Node declarations on this machine. No dependencies changed.
 
+**2026-12-31 [fix]** Visible helper windows with positive client area could be mistaken for the main form before it appeared or counted alongside it. Filter small or non-activating tool surfaces as described in the [Windows guide](/docs/agent-cli.md#background-windows-demos). Keep owned dialogs, process checks and inactive desktop checks separate. Ambiguous main windows now report class, size and style flags without window titles.
+
+**2026-12-31 [verification]** The original worker failed on synthetic helper windows. The updated parcel test completed the OCR walkthrough with a 20×20 popup and a 120×90 non-activating tool window, then rejected a second ordinary 64×64 root in a separate run. The foreground observer saw no switches or focus changes in 876 samples during the Windows tests. The build, TypeScript 7 and doctor passed. The full Node suite with TEST_WINDOWS_OCR=1 passed 86 tests with one skip. Actual system input indicators on other machines remain unverified.
+
 ## Scope history
 
 <!-- tri:scope-history -->

@@ -15,6 +15,8 @@ static class Window
     [DllImport("user32.dll")] static extern bool EnumChildWindows(IntPtr parent, Visitor visit, IntPtr data);
     [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr window, out int pid);
     [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr window, int relation);
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongW")]
+    static extern int GetWindowLong(IntPtr window, int index);
     [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
     [DllImport("user32.dll")] static extern bool IsWindowEnabled(IntPtr window);
     [DllImport("user32.dll")] static extern bool GetClientRect(IntPtr window, out Rectangle rect);
@@ -28,6 +30,7 @@ static class Window
     static extern IntPtr SendMessageTimeout(IntPtr window, int msg, int count, StringBuilder text,
         int flags, int timeout, out IntPtr result);
 
+    const int MinClient = 64, Owner = 4, Child = 5, Style = -16, ExStyle = -20;
     static int pid;
     static IntPtr main;
     static Size size;
@@ -52,12 +55,39 @@ static class Window
         return new Rectangle(point, rect.Size);
     }
 
-    static bool Button(IntPtr window)
+    static string ClassName(IntPtr window)
     {
         var name = new StringBuilder(256);
         GetClassName(window, name, name.Capacity);
-        return name.ToString().Equals("Button", StringComparison.OrdinalIgnoreCase) ||
-            name.ToString().StartsWith("WindowsForms10.BUTTON.", StringComparison.OrdinalIgnoreCase);
+        return name.ToString();
+    }
+
+    static bool Button(IntPtr window)
+    {
+        var name = ClassName(window);
+        return name.Equals("Button", StringComparison.OrdinalIgnoreCase) ||
+            name.StartsWith("WindowsForms10.BUTTON.", StringComparison.OrdinalIgnoreCase);
+    }
+
+    static bool Helper(IntPtr window, Rectangle client)
+    {
+        // Input indicators can appear before the form. Only consider unowned, frameless
+        // surfaces without child controls. Never rank competing forms by size or order.
+        const int CaptionStyle = 0x00C00000, ToolWindow = 0x80, NoActivate = 0x08000000, AppWindow = 0x40000;
+        int style = GetWindowLong(window, Style);
+        if (style == 0 || (style & CaptionStyle) != 0 || GetWindow(window, Child) != IntPtr.Zero)
+            return false;
+        if (client.Width < MinClient || client.Height < MinClient) return true;
+        int flags = GetWindowLong(window, ExStyle);
+        return (flags & (ToolWindow | NoActivate | AppWindow)) == (ToolWindow | NoActivate);
+    }
+
+    static string Describe(IntPtr window)
+    {
+        Rectangle client;
+        GetClientRect(window, out client);
+        return String.Format("{0} {1}x{2} style={3:X8} ex={4:X8}", ClassName(window),
+            client.Width, client.Height, GetWindowLong(window, Style), GetWindowLong(window, ExStyle));
     }
 
     static string Caption(IntPtr window)
@@ -74,23 +104,27 @@ static class Window
         Desktop.Check();
         var roots = new List<IntPtr>();
         var dialogs = new List<IntPtr>();
-        // Enumerate only our desktop. Ignore transient zero-area helper windows.
+        // Owned dialogs can be small. Apply main-window filtering only to roots.
         if (!EnumDesktopWindows(Desktop.Handle, delegate(IntPtr h, IntPtr unused) {
             int owner;
             GetWindowThreadProcessId(h, out owner);
             Rectangle client;
             if (owner == pid && IsWindowVisible(h) && GetClientRect(h, out client) &&
                 client.Width > 0 && client.Height > 0)
-                (GetWindow(h, 4) == IntPtr.Zero ? roots : dialogs).Add(h);
+            {
+                if (GetWindow(h, Owner) != IntPtr.Zero) dialogs.Add(h);
+                else if (!Helper(h, client)) roots.Add(h);
+            }
             return true;
         }, IntPtr.Zero) && main != IntPtr.Zero) throw new Exception("Cannot enumerate private desktop.");
         if (roots.Count == 0 && main == IntPtr.Zero) return IntPtr.Zero;
         if (roots.Count != 1 || (main != IntPtr.Zero && roots[0] != main))
-            throw new Exception("Expected a single stable main window.");
+            throw new Exception("Expected a single stable main window. Candidates: " +
+                String.Join(", ", roots.ConvertAll(Describe)));
         main = roots[0];
         Check(main);
         if (dialogs.Count == 0) return main;
-        if (dialogs.Count != 1 || GetWindow(dialogs[0], 4) != main)
+        if (dialogs.Count != 1 || GetWindow(dialogs[0], Owner) != main)
             throw new Exception("Only one owned dialog is supported.");
         Check(dialogs[0]);
         return dialogs[0];
@@ -118,7 +152,7 @@ static class Window
         var current = Current();
         if (current == IntPtr.Zero) return new { waiting = true };
         var area = Bounds(main);
-        if (area.Width < 64 || area.Height < 64 || area.Width > 4096 || area.Height > 4096)
+        if (area.Width < MinClient || area.Height < MinClient || area.Width > 4096 || area.Height > 4096)
             throw new Exception("Expected a client between 64 and 4096 pixels on each axis.");
         if (size.IsEmpty) size = area.Size;
         if (area.Size != size) throw new Exception("Window resized during capture.");
