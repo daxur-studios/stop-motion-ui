@@ -7,8 +7,11 @@ using System.Text;
 using System.Threading;
 using System.Web.Script.Serialization;
 
-static class Window
+static partial class Window
 {
+    [DllImport("user32.dll")] static extern IntPtr GetWindowDpiAwarenessContext(IntPtr window);
+    [DllImport("user32.dll")] static extern IntPtr SetThreadDpiAwarenessContext(IntPtr context);
+
     delegate bool Visitor(IntPtr window, IntPtr data);
     [DllImport("user32.dll")] static extern bool SetProcessDPIAware();
     [DllImport("user32.dll")] static extern bool EnumDesktopWindows(IntPtr desktop, Visitor visit, IntPtr data);
@@ -119,6 +122,7 @@ static class Window
             if (pid == 0) return IntPtr.Zero;
         }
 #endif
+        popup = IntPtr.Zero;
         var roots = new List<IntPtr>();
         var dialogs = new List<IntPtr>();
         var zeroSizeOwners = new HashSet<IntPtr>();
@@ -134,6 +138,12 @@ static class Window
                 return true;
             }
             if (!IsWindowVisible(h)) return true;
+            if (ClassName(h) == "#32768")
+            {
+                if (popup != IntPtr.Zero) throw new Exception("Nested or multiple menus are unsupported.");
+                popup = h;
+                return true;
+            }
             Rectangle client;
             if (GetClientRect(h, out client) && client.Width > 0 && client.Height > 0)
             {
@@ -155,6 +165,17 @@ static class Window
         if (roots.Count != 1 || (main != IntPtr.Zero && roots[0] != main))
             throw new Exception("Expected a single stable main window. Candidates: " +
                 String.Join(", ", roots.ConvertAll(Describe)));
+        // PrintWindow paints in the app's units. Match them for bounds, OCR and
+        // input too, including when a DPI-aware folder launches a legacy app.
+        if (main == IntPtr.Zero)
+        {
+            try
+            {
+                if (SetThreadDpiAwarenessContext(GetWindowDpiAwarenessContext(roots[0])) == IntPtr.Zero)
+                    throw new Exception("Cannot match the application DPI context.");
+            }
+            catch (EntryPointNotFoundException) { /* Older Windows uses the process default. */ }
+        }
         main = roots[0];
         Check(main);
         if (dialogs.Count == 0) return main;
@@ -202,6 +223,7 @@ static class Window
                 x = box.Left - area.Left + box.Width/2, y = box.Top - area.Top + box.Height/2 });
             return true;
         }, IntPtr.Zero);
+        object menu = null;
         using (var frame = new Bitmap(size.Width + size.Width%2, size.Height + size.Height%2))
         {
             Paint(frame, main, Point.Empty);
@@ -218,18 +240,25 @@ static class Window
                 Ocr.Region = new Rectangle(offset, dialog.Size);
 #endif
             }
+            if (popup != IntPtr.Zero) menu = PaintMenu(frame, current, area);
             frame.Save("frame.png", ImageFormat.Png);
         }
         Desktop.Check();
-        return new { pid, width = size.Width, height = size.Height, dialog = current != main,
+        return new { pid, menu, width = size.Width, height = size.Height, dialog = current != main,
             title = Caption(current), controls, window = current.ToInt64() };
     }
 
-    static void Click(long expected, int x, int y, string label)
+    static void Click(long expected, int x, int y, string label, string action)
     {
         var window = Current();
         if (window == IntPtr.Zero || window.ToInt64() != expected || Bounds(main).Size != size)
             throw new Exception("Window changed before input.");
+        if (action == "menu")
+        {
+            ChooseMenu(window, label, new Point(x, y));
+            return;
+        }
+        if (popup != IntPtr.Zero) throw new Exception("Select an open menu by caption.");
         var point = Bounds(main).Location + new Size(x,y);
         Point local;
         while (true)
@@ -249,7 +278,9 @@ static class Window
         Check(window);
         // Button proxies may inject global input. Send Space to the button HWND only.
         int xy = local.X | (local.Y << 16);
-        bool sent = button
+        bool sent = action == "right"
+            ? PostMessage(window, 0x204, 2, xy) && PostMessage(window, 0x205, 0, xy)
+            : button
             ? PostMessage(window, 0x100, 0x20, 0x00390001) && PostMessage(window, 0x101, 0x20, unchecked((int)0xC0390001))
             : PostMessage(window, 0x201, 1, xy) && PostMessage(window, 0x202, 0, xy);
         if (!sent) throw new Exception("Window rejected input.");
@@ -272,10 +303,10 @@ static class Window
             else
             {
                 var parts = line.Split(' ');
-                var label = parts.Length == 4 ? Encoding.UTF8.GetString(Convert.FromBase64String(parts[3])) : null;
-                Click(long.Parse(parts[0]), int.Parse(parts[1]), int.Parse(parts[2]), label);
+                var label = parts.Length == 5 ? Encoding.UTF8.GetString(Convert.FromBase64String(parts[4])) : null;
+                Click(long.Parse(parts[0]), int.Parse(parts[1]), int.Parse(parts[2]), label, parts[3]);
 #if BATCH
-                if (batch != null && label == System.IO.Path.GetFileName(batch))
+                if (batch != null && parts[3] == "click" && label == System.IO.Path.GetFileName(batch))
                 {
                     Desktop.RunBatch(batch);
                     batch = null;

@@ -463,6 +463,23 @@ Some Windows frameworks give the main form a zero-sized owner. A visible, captio
 
 If capture reports `Expected a single stable main window`, check the candidate classes, client sizes and style flags in the error locally. The worker ignores unowned, borderless windows without child controls if either client dimension is below 64 pixels or the window is a non-activating tool without the app-window flag. It also recognizes the unowned `UAC Input Indicator` popup by its exact class and overlay flags even when it has a child. It still stops on competing main windows or a change of main window. Reproduce with the parcel example first. Keep application diagnostics private and keep the desktop inactive.
 
+### Native context menus
+
+Check for `windowsContextMenu` in doctor. After the initial capture, open one standard Windows popup by right-clicking an exact button, OCR word or client point. Check the intended record before choosing a command. For example, on the [parcel form](../examples/Parcel.cs) with OCR enabled, use
+
+```js
+await demo.rightClick({ ocr: 'Morning' }, {
+  id: 'options', ready: f => f.menu?.items.some(i => i.enabled && i.text === 'Slot details') === true,
+});
+await demo.chooseMenu('Slot details', {
+  id: 'details', ready: f => f.controls.some(c => c.text === 'Morning details'),
+});
+```
+
+Both actions require synchronous readiness checks. The worker composites the real popup at its measured position. While open, `frame.menu` contains its main-client rectangle and items with exact `text`, `enabled` and center `x` and `y`. OCR covers only the menu. The simulated arrow points to the command. The worker sends Down directly to the menu and verifies the highlighted item before sending Enter. A command can change real data.
+
+Only one standard native popup (class `#32768`) on the active form's thread, inside the captured client and beside the click, is supported. Stop for nested, custom, clipped or misplaced popups. Use exact captions including any accelerator markers. Do not reposition a screenshot or send physical input to compensate.
+
 ### Target painted words
 
 Prefer exact native captions on standard buttons. For grids that only paint text, set `ocr: true` in `defineWindowsDemo`. The worker uses local Windows OCR with the current profile's supported languages. It requires the Windows metadata files and a matching recognition language. It uses neither a separate SDK nor an online service. Ordinary recipes leave OCR off. No model runs during playback.

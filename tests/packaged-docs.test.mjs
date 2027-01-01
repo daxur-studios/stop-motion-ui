@@ -17,7 +17,7 @@ test('the npm package includes the Playwright handoff and its local references',
   const skill = 'skills/adopt-stop-motion-capture/SKILL.md';
   const doctor = `node ./node_modules/${pack.name}/${cli} doctor --host-page --json`;
   for (const file of [cli, 'lib/elevenlabs-speech.mjs', 'lib/record-page.mjs', 'lib/index.d.ts', 'dist/capture-session.mjs',
-    'lib/windows/Ocr.cs', 'examples/windows-grid.mjs', 'lib/windows/Desktop.cs', 'lib/windows/Window.cs', 'lib/windows/driver.mjs',
+    'lib/windows/Menu.cs', 'lib/windows/Ocr.cs', 'examples/windows-grid.mjs', 'lib/windows/Desktop.cs', 'lib/windows/Window.cs', 'lib/windows/driver.mjs',
     'examples/windows.demo.mjs', 'examples/Parcel.cs',
     'lib/windows/Folder.cs', 'lib/windows/Batch.cs', 'lib/windows/batch.mjs', 'examples/windows-batch.demo.mjs',
     'lib/focus.mjs', 'lib/guided.mjs', 'examples/flight.video.mjs', 'examples/flight.html',
@@ -25,7 +25,8 @@ test('the npm package includes the Playwright handoff and its local references',
     assert.ok(files.has(file), `Missing from package: ${file}`);
   }
 
-  for (const file of ['README.md', 'docs/ADOPTION-GUIDE.md', 'docs/agent-cli.md', skill, 'skills/adopt-stop-motion-capture/references/elevenlabs.md']) {
+  for (const file of ['README.md', 'docs/ADOPTION-GUIDE.md', 'docs/agent-cli.md', skill,
+    'skills/adopt-stop-motion-capture/references/windows.md', 'skills/adopt-stop-motion-capture/references/elevenlabs.md']) {
     assert.ok(files.has(file), `Missing from package: ${file}`);
     const text = read(file);
     if (file === skill || file === 'docs/agent-cli.md') assert.ok(text.includes(doctor), file);

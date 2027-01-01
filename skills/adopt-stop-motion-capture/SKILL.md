@@ -1,11 +1,13 @@
 ---
 name: adopt-stop-motion-capture
-description: Record an existing Playwright Test workflow with recordPage, create standalone MP4 walkthroughs of web apps or games, or export compact captioned GIFs with Stop Motion UI.
+description: Record an existing Playwright Test workflow with recordPage, create standalone MP4 walkthroughs of web apps, games or native Windows desktop apps, or export compact captioned GIFs with Stop Motion UI.
 ---
 
 # Stop Motion UI demos
 
 **Interactive video priority** — Follow [cursor continuity](../../docs/agent-cli.md#cursor-continuity). Plan the player’s path and check the exported frames. Fix any jump or freeze before sharing.
+
+For native Windows app capture, start with the [Windows guide](references/windows.md) and skip the browser steps.
 
 Read the host instructions and [setup](../../docs/agent-cli.md#setup). From the host project, locate the approved package with `node -p "require.resolve('@daxur-studios/stop-motion-ui')"`. Adjust the paths below for hoisting. If the package is missing or doctor fails, report the cause and follow the host's setup policy. Avoid `npx` fallback and global copies.
 

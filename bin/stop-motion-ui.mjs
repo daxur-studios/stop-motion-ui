@@ -142,7 +142,7 @@ async function main() {
     }
     const result = { ok: Object.values(checks).every(c => c.ok), toolVersion: pkg.version,
       ...(hostPage && { browser: { owner: 'host', required: 'chromium', checked: false } }),
-      features: ['defineVideo', 'defineDemo', 'defineWindowsDemo', 'windowsOcr', 'windowsBatch', 'recordPage', 'guidedSteps', 'video.focus', 'video.drag', 'video.dragAt', 'iframeCursor', 'video.advanceUntil', 'steppedCapture', 'recordCanvas', 'canvasShot', 'stepPageFrames', 'pointerPop', 'demo.focus', 'fitSeconds', 'dialogue', 'kokoroSpeech', 'cliSpeech', 'sessionVoice', 'elevenLabsSpeech', 'reviewFrames', 'gif', 'checkFlicker', 'flickerRegions'],
+      features: ['defineVideo', 'defineDemo', 'defineWindowsDemo', 'windowsOcr', 'windowsBatch', 'windowsContextMenu', 'recordPage', 'guidedSteps', 'video.focus', 'video.drag', 'video.dragAt', 'iframeCursor', 'video.advanceUntil', 'steppedCapture', 'recordCanvas', 'canvasShot', 'stepPageFrames', 'pointerPop', 'demo.focus', 'fitSeconds', 'dialogue', 'kokoroSpeech', 'cliSpeech', 'sessionVoice', 'elevenLabsSpeech', 'reviewFrames', 'gif', 'checkFlicker', 'flickerRegions'],
       defaults: { captureMode: defaultCaptureMode, captureFps: defaultCaptureFps, guidedCaptureFps: 30, fps: 30, codec: 'hevc' }, checks };
     printResult(result, values.json);
     if (!result.ok) process.exitCode = 1;

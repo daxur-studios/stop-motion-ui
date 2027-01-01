@@ -17,7 +17,7 @@ static class Parcel
         int active, needed;
         if (!GetUserObjectInformation(GetThreadDesktop(GetCurrentThreadId()), 6,
             out active, sizeof(int), out needed) || active != 0) return 2;
-        SetProcessDPIAware();
+        if (Array.IndexOf(args, "--legacy-dpi") < 0) SetProcessDPIAware();
         var form = new Form { Text = args.Length > 0 ? args[0] : "Dispatch",
             ClientSize = new Size(641, 321), Font = new Font("Segoe UI", 14),
             StartPosition = FormStartPosition.CenterScreen, BackColor = Color.WhiteSmoke };
@@ -30,7 +30,14 @@ static class Parcel
         slot.Paint += delegate(object sender, PaintEventArgs e) {
             e.Graphics.DrawString("Morning     08:00 to 10:00", form.Font, Brushes.White, 18, 22);
         };
-        slot.MouseDown += delegate {
+        slot.ContextMenu = new ContextMenu(new[] {
+            new MenuItem("Unavailable") { Enabled = false },
+            new MenuItem("-"),
+            new MenuItem("Slot details", delegate { status.Text = "Morning details"; }),
+            new MenuItem("Cancel selection", delegate { status.Text = "Cancelled"; })
+        });
+        slot.MouseDown += delegate(object sender, MouseEventArgs e) {
+            if (e.Button != MouseButtons.Left) return;
             status.Text = "Morning selected";
             slot.BackColor = Color.Teal;
             confirm.Enabled = true;

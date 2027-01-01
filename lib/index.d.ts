@@ -129,12 +129,18 @@ export interface WindowsFrame {
   pid: number;
   title: string;
   dialog: boolean;
+  /** Native context menu in main-client pixels, including exact command captions. */
+  menu?: { x: number; y: number; width: number; height: number;
+    items: Array<{ text: string; enabled: boolean; x: number; y: number }> } | null;
   controls: Array<{ text: string; button: boolean; enabled: boolean; x: number; y: number }>;
 }
 export type WindowsReady = (frame: WindowsFrame) => boolean;
 export type WindowsStep = Omit<StepOptions, 'ready' | 'radius'> & { ready?: WindowsReady };
 export interface WindowsDemo {
   inspect(): Promise<WindowsFrame>;
+  rightClick(target: string | { x: number; y: number } | { ocr: string; where?: (word: WindowsWord) => boolean },
+    options: WindowsStep & { ready: WindowsReady }): Promise<WindowsFrame>;
+  chooseMenu(caption: string, options: WindowsStep & { ready: WindowsReady }): Promise<WindowsFrame>;
   capture(options: WindowsStep): Promise<WindowsFrame>;
   click(target: string | { x: number; y: number }, options: WindowsStep): Promise<WindowsFrame>;
   /** Single-click one exact word from the last stable frame, after optional filtering. */

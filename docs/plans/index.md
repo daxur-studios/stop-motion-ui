@@ -37,3 +37,4 @@ tags: [plans, index]
 | [Background Windows walkthroughs](/docs/plans/026_background-windows.md) | implemented | [ER 026](/docs/engineering-records/026_background-windows.md) |
 | [Windows OCR targeting](/docs/plans/027_windows-ocr.md) | implemented | [ER 027](/docs/engineering-records/027_windows-ocr.md) |
 | [Windows batch walkthroughs](/docs/plans/028_windows-batch.md) | implemented | [ER 028](/docs/engineering-records/028_windows-batch.md) |
+| [Windows context menus](/docs/plans/030_windows-menus.md) | implemented | [ER 030](/docs/engineering-records/030_windows-menus.md) |
