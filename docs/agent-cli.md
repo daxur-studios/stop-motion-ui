@@ -482,7 +482,22 @@ The popup can extend past any edge of the main client. The recorder captures onl
 
 `frame.width` and `frame.height` still describe the main client. Menu and OCR coordinates are relative to its top left and can be negative. Add `frame.capture.left` and `frame.capture.top` to locate a point in the raw PNG. The unpadded PNG size is `frame.capture.width` by `frame.capture.height`. Continue using `chooseMenu` for menu items, even outside the client.
 
-Only one standard native popup (class `#32768`) on the active form's thread is supported. The app can open it away from the pointer. Verify the selected record and expected commands before choosing one. Stop for nested, custom, clipped or ambiguous popups, or a combined capture over 4096 pixels on either axis. Use exact captions including any accelerator markers. Do not reposition a screenshot or send physical input to compensate.
+For nested menus, check for `windowsSubmenus` in doctor. Use `openSubmenu` once per branch and `chooseMenu` only for the final command. Each frame shows the open menus at their Windows positions. `frame.menus` runs from the root to the deepest level. `frame.menu` and OCR describe the active level. Each menu exposes its parent caption, or null at the root. Check `item.submenu` to distinguish branches from commands. Inspect the intended record before choosing a command.
+
+For example, after the initial capture with the parcel app launched with `args: ['Dispatch', '--nested-menu']` and OCR enabled, use
+
+```js
+const has = (text, submenu) => f =>
+  f.menu?.items.some(i => i.text === text && i.enabled && i.submenu === submenu) === true;
+await demo.rightClick({ ocr: 'Morning' }, { id: 'options', ready: has('Service', true) });
+await demo.openSubmenu('Service', { id: 'service', ready: has('Delivery', true) });
+await demo.openSubmenu('Delivery', { id: 'delivery', ready: has('Overview', false) });
+await demo.chooseMenu('Overview', {
+  id: 'overview', ready: f => f.controls.some(c => c.text === 'Delivery overview'),
+});
+```
+
+The recorder follows one connected chain of standard native popups (class `#32768`) on the active form's thread. It opens branches with Right after verifying the highlight. Captions must be unique within the active level. The app can open a menu away from the pointer or on either side of its parent. Stop for custom, clipped or unrelated menus, or a combined capture over 4096 pixels on either axis. Use exact captions including any accelerator markers. Do not reposition a screenshot or send physical input to compensate.
 
 ### Target painted words
 

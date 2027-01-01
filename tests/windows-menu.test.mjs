@@ -160,3 +160,65 @@ test('menus above, left and below the client keep one origin for every frame and
   } }, viewport, false);
   assert.deepEqual(shots.slice(1).map(s => s.event.cursor), [{ x: 30, y: 20 }, { x: 18, y: 15 }, { x: 129, y: 99 }]);
 });
+
+test('open a three-level native menu and select only in the active level', windows, async t => {
+  const record = await fixture(t);
+  const expected = [];
+  const manifest = await record({ args: ['Dispatch', '--legacy-dpi', '--nested-menu', '--duplicates'],
+    ocr: process.env.TEST_WINDOWS_OCR === '1' }, async ({ demo }) => {
+    await demo.capture({ id: 'start' });
+    let frame = await demo.rightClick({ x: 120, y: 140 }, { id: 'menu', ready: f => !!f.menu });
+    assert.ok(frame.menu.items.find(i => i.text === 'Service').submenu);
+    const ready = () => true;
+    await assert.rejects(demo.chooseMenu('Service', { id: 'parent', ready }), /submenu/i);
+    await assert.rejects(demo.openSubmenu('Restricted', { id: 'disabled', ready }), /enabled menu item/);
+    await assert.rejects(demo.openSubmenu('Slot details', { id: 'leaf', ready }), /submenu/i);
+    for (const caption of ['Service', 'Delivery']) {
+      const item = frame.menu.items.find(i => i.text === caption);
+      expected.push({ x: item.x, y: item.y });
+      frame = await demo.openSubmenu(caption, { id: caption, ready: f => f.menu?.items.some(i => i.text === 'Overview') });
+      assert.equal(frame.menus.length, expected.length + 1);
+      assert.deepEqual(frame.menu, frame.menus.at(-1));
+      assert.deepEqual(frame.menus.map(m => m.parent), [null, 'Service', 'Delivery'].slice(0, frame.menus.length));
+      if (caption === 'Service') {
+        await assert.rejects(demo.chooseMenu('Duplicate', { id: 'duplicate', ready }), /enabled menu item/);
+        await assert.rejects(demo.chooseMenu('Slot details', { id: 'wrongLevel', ready }), /enabled menu item/);
+      }
+    }
+    for (const menu of frame.menus) {
+      const left = menu.x + frame.capture.left, top = menu.y + frame.capture.top;
+      assert.ok(left >= 0 && top >= 0 && left + menu.width <= frame.capture.width && top + menu.height <= frame.capture.height);
+    }
+    const item = frame.menu.items.find(i => i.text === 'Overview');
+    expected.push({ x: item.x, y: item.y });
+    await demo.chooseMenu('Overview', { id: 'result',
+      ready: f => !f.menu && f.controls.some(c => c.text === 'Delivery overview') });
+  });
+  assert.deepEqual(manifest.events.slice(2).map(e => [e.cursor.x - manifest.events[1].cursor.x,
+    e.cursor.y - manifest.events[1].cursor.y]), expected.map(p => [p.x - 120, p.y - 140]));
+});
+
+test('a batch launch can open a submenu near the screen edge and invoke its first command', windows, async t => {
+  const record = await fixture(t, ' --nested-menu --right-edge');
+  const batch = { root: '.', file: 'Start parcel.bat', viewport: { width: 960, height: 540 } };
+  let expected;
+  const manifest = await record({ batch, ocr: process.env.TEST_WINDOWS_OCR === '1' }, async ({ demo }) => {
+    await demo.capture({ id: 'start' });
+    await demo.click('Start parcel.bat', { id: 'app', ready: f => f.title === 'Dispatch' });
+    await demo.rightClick({ x: 575, y: 140 }, { id: 'root', ready: f => f.menu?.items.some(i => i.submenu) });
+    await assert.rejects(demo.openSubmenu('Service', { id: 'missingCheck' }), /ready check/);
+    const frame = await demo.openSubmenu('Service', { id: 'branch', ready: f => f.menu?.parent === 'Service' });
+    assert.equal(frame.menus.length, 2);
+    const [root, child] = frame.menus;
+    assert.ok(child.x !== root.x);
+    const item = child.items.find(i => i.text === 'Overview');
+    const box = placement(frame, batch.viewport);
+    if (frame.capture.width === frame.width && frame.capture.height === frame.height)
+      expected = { x: box.left + item.x * box.width / frame.width, y: box.top + item.y * box.height / frame.height };
+    await demo.chooseMenu('Overview', { id: 'result',
+      ready: f => !f.menus.length && f.controls.some(c => c.text === 'Service overview') });
+  });
+  const { x, y } = manifest.events.at(-1).cursor;
+  if (expected) assert.deepEqual({ x, y }, expected);
+  assert.ok(x >= 0 && x < batch.viewport.width && y >= 0 && y < batch.viewport.height);
+});

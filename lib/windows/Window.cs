@@ -122,7 +122,7 @@ static partial class Window
             if (pid == 0) return IntPtr.Zero;
         }
 #endif
-        popup = IntPtr.Zero;
+        popups.Clear();
         var roots = new List<IntPtr>();
         var dialogs = new List<IntPtr>();
         var zeroSizeOwners = new HashSet<IntPtr>();
@@ -140,8 +140,7 @@ static partial class Window
             if (!IsWindowVisible(h)) return true;
             if (ClassName(h) == "#32768")
             {
-                if (popup != IntPtr.Zero) throw new Exception("Nested or multiple menus are unsupported.");
-                popup = h;
+                popups.Add(h);
                 return true;
             }
             Rectangle client;
@@ -223,14 +222,14 @@ static partial class Window
                 x = box.Left - area.Left + box.Width/2, y = box.Top - area.Top + box.Height/2 });
             return true;
         }, IntPtr.Zero);
-        object menu = null;
-        // Capture only the app and its verified popup, never the desktop behind them.
+        var chain = MenuChain(current, area);
+        var menus = new List<object>();
+        // Capture only the app and its verified menus, never the desktop behind them.
         var image = area;
-        if (popup != IntPtr.Zero)
+        foreach (var level in chain)
         {
-            ActiveMenu(current);
-            var bounds = Bounds(popup);
-            image = Rectangle.Union(area, bounds);
+            var bounds = level.bounds;
+            image = Rectangle.Union(image, bounds);
             if (bounds.Width <= 0 || bounds.Height <= 0 || image.Width <= 0 || image.Height <= 0 ||
                 image.Width > 4096 || image.Height > 4096)
                 throw new Exception("Application and menu exceed the 4096 pixel capture limit.");
@@ -255,11 +254,12 @@ static partial class Window
                 Ocr.Region = new Rectangle(offset, dialog.Size);
 #endif
             }
-            if (popup != IntPtr.Zero) menu = PaintMenu(frame, current, area, image);
+            foreach (var level in chain) menus.Add(PaintMenu(frame, current, area, image, level));
+            inspectedChain = Identity(chain);
             frame.Save("frame.png", ImageFormat.Png);
         }
         Desktop.Check();
-        return new { pid, menu, capture, width = size.Width, height = size.Height, dialog = current != main,
+        return new { pid, menus, chainId = inspectedChain, capture, width = size.Width, height = size.Height, dialog = current != main,
             title = Caption(current), controls, window = current.ToInt64() };
     }
 
@@ -268,12 +268,12 @@ static partial class Window
         var window = Current();
         if (window == IntPtr.Zero || window.ToInt64() != expected || Bounds(main).Size != size)
             throw new Exception("Window changed before input.");
-        if (action == "menu")
+        if (action == "menu" || action == "submenu")
         {
-            ChooseMenu(window, label, new Point(x, y));
+            ChooseMenu(window, label, new Point(x, y), action == "submenu");
             return;
         }
-        if (popup != IntPtr.Zero) throw new Exception("Select an open menu by caption.");
+        if (popups.Count != 0) throw new Exception("Select an open menu by caption.");
         var point = Bounds(main).Location + new Size(x,y);
         Point local;
         while (true)

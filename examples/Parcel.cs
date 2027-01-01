@@ -36,6 +36,33 @@ static class Parcel
             new MenuItem("Slot details", delegate { status.Text = "Morning details"; }),
             new MenuItem("Cancel selection", delegate { status.Text = "Cancelled"; })
         });
+        if (Array.IndexOf(args, "--nested-menu") >= 0)
+        {
+            var service = new MenuItem("Service", new[] {
+                new MenuItem("Overview", delegate { status.Text = "Service overview"; }),
+                new MenuItem("Delivery", new[] {
+                    new MenuItem("Overview", delegate { status.Text = "Delivery overview"; }),
+                    new MenuItem("Tracking", delegate { status.Text = "Tracking verified"; }),
+                    new MenuItem("Unavailable") { Enabled = false }
+                }),
+                new MenuItem("Notifications") { Enabled = false }
+            });
+            if (Array.IndexOf(args, "--duplicates") >= 0)
+            {
+                service.MenuItems.Add(new MenuItem("Duplicate"));
+                service.MenuItems.Add(new MenuItem("Duplicate"));
+            }
+            if (Array.IndexOf(args, "--right-edge") >= 0)
+            {
+                form.StartPosition = FormStartPosition.Manual;
+                var screen = Screen.PrimaryScreen.WorkingArea;
+                form.Location = new Point(screen.Right - form.Width - 4, screen.Top + 40);
+            }
+            slot.ContextMenu.MenuItems.Add(service);
+            slot.ContextMenu.MenuItems.Add(new MenuItem("Restricted", new[] {
+                new MenuItem("Unavailable")
+            }) { Enabled = false });
+        }
         if (Array.IndexOf(args, "--large-menu") >= 0)
         {
             form.StartPosition = FormStartPosition.Manual;

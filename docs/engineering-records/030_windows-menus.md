@@ -48,6 +48,12 @@ Plan: [PLAN-030](/docs/plans/030_windows-menus.md).
 - **[decision]** Accept the measured location independent of click distance. Keep the app and thread checks, stable pixels, menu readiness, exact enabled command and highlighted-item checks. Verify the selected record in the recipe.
 - **[verification]** With the same fixture the recorder opened menus on opposite sides of the click, selected both commands and verified both resulting status messages. The replay cursor matched the original click and measured command centers. Six menu tests with OCR enabled where applicable, the package documentation check and the TypeScript check passed.
 
+## 2027-01-01 — Native submenus
+
+- **[decision]** Follow native submenu handles from root to active popup. Keep every level in the capture bounds. Expose the active level for OCR, distinguish branch opening from command invocation, and verify the same application thread and the highlighted item.
+- **[verification]** Focused Windows checks with OCR passed a two-level batch launch near the screen edge and a three-level selection with repeated captions across levels. Same-level duplicates, disabled branches and wrong-level choices were rejected. An initial edge test caught a missing parent in the union of rectangles, corrected before replay.
+- **[verification]** Inspected a 17.8-second narrated batch replay of Service, Delivery and Overview. The final status confirmed the deepest choice. The monitor recorded no test foreground events or desktop switches. TypeScript and package build passed. Wider Windows suite pending at handoff. Custom menus and other applications remain unverified.
+
 ## Scope history
 
 <!-- tri:scope-history -->

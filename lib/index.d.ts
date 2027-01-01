@@ -119,6 +119,12 @@ export interface WindowsWord {
   readonly width: number;
   readonly height: number;
 }
+export interface WindowsMenu {
+  /** Caption that opened this level, or null for the root. Positions use main-client pixels. */
+  parent: string | null;
+  x: number; y: number; width: number; height: number;
+  items: Array<{ text: string; enabled: boolean; submenu: boolean; x: number; y: number }>;
+}
 export interface WindowsFrame {
   /** With ocr enabled, words in the active client, measured from the main client origin. */
   words?: readonly WindowsWord[];
@@ -131,9 +137,10 @@ export interface WindowsFrame {
   pid: number;
   title: string;
   dialog: boolean;
-  /** Native context menu in main-client pixels, including exact command captions. */
-  menu?: { x: number; y: number; width: number; height: number;
-    items: Array<{ text: string; enabled: boolean; x: number; y: number }> } | null;
+  /** All visible native menus, from the root to the active level. */
+  menus: WindowsMenu[];
+  /** Active menu, or null when closed. */
+  menu?: WindowsMenu | null;
   controls: Array<{ text: string; button: boolean; enabled: boolean; x: number; y: number }>;
 }
 export type WindowsReady = (frame: WindowsFrame) => boolean;
@@ -142,6 +149,9 @@ export interface WindowsDemo {
   inspect(): Promise<WindowsFrame>;
   rightClick(target: string | { x: number; y: number } | { ocr: string; where?: (word: WindowsWord) => boolean },
     options: WindowsStep & { ready: WindowsReady }): Promise<WindowsFrame>;
+  /** Open one enabled branch in the active menu without invoking a command. */
+  openSubmenu(caption: string, options: WindowsStep & { ready: WindowsReady }): Promise<WindowsFrame>;
+  /** Invoke one enabled leaf command in the active menu. */
   chooseMenu(caption: string, options: WindowsStep & { ready: WindowsReady }): Promise<WindowsFrame>;
   capture(options: WindowsStep): Promise<WindowsFrame>;
   click(target: string | { x: number; y: number }, options: WindowsStep): Promise<WindowsFrame>;
