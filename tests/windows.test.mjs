@@ -124,11 +124,15 @@ test('the packaged Windows example records an inactive app and cleans up on succ
     await command(compiler, ['/nologo', '/target:winexe', '/out:' + extras, fixture,
       fileURLToPath(new URL('./WindowExtras.cs', import.meta.url))]);
     const ocr = process.env.TEST_WINDOWS_OCR === '1';
-    const owned = await record('owner-hidden', walkthrough, { executable: extras });
-    assert.deepEqual(owned.events.map(e => e.id), manifest.events.map(e => e.id));
-    await assert.rejects(record('owner-duplicate', walkthrough, { executable: extras }),
-      /Expected a single stable main window/);
-    for (const name of ['owner-wide', 'owner-visible', 'owner-chain']) {
+    for (const name of ['owner-visible', 'owner-hidden']) {
+      const owned = await record(name, walkthrough, { executable: extras });
+      assert.deepEqual(owned.events.map(e => e.id), manifest.events.map(e => e.id));
+    }
+    for (const name of ['owner-duplicate', 'owner-visible-duplicate']) {
+      await assert.rejects(record(name, walkthrough, { executable: extras }),
+        /Expected a single stable main window/);
+    }
+    for (const name of ['owner-wide', 'owner-visible-wide', 'owner-chain']) {
       await assert.rejects(record(name, walkthrough, { executable: extras, actionTimeoutMs: 1500 }), /timed out/);
     }
     const helpers = await record('helpers', ocr ? example.run : walkthrough,

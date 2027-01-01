@@ -32,6 +32,7 @@ static class WindowExtras
     [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW", SetLastError = true)]
     static extern IntPtr SetWindowLongPtr(IntPtr window, int index, IntPtr value);
     [DllImport("user32.dll")] static extern IntPtr GetWindow(IntPtr window, int relation);
+    [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr window);
 
     static IntPtr Add(string name, int width, int height, uint style, uint flags, IntPtr parent)
     {
@@ -55,11 +56,12 @@ static class WindowExtras
             form.Load += delegate {
                 const uint HiddenPopup = 0x80000000;
                 var parent = scenario == "owner-chain" ? Add("STATIC", 0, 0, HiddenPopup, 0, IntPtr.Zero) : IntPtr.Zero;
-                var owner = Add("STATIC", scenario == "owner-wide" ? 120 : 0, 0,
-                    scenario == "owner-visible" ? Popup : HiddenPopup, 0, parent);
+                bool visible = scenario.StartsWith("owner-visible");
+                var owner = Add("STATIC", scenario.EndsWith("-wide") ? 120 : 0, 0,
+                    visible ? Popup : HiddenPopup, 0, parent);
                 SetWindowLongPtr(form.Handle, -8, owner);
-                if (GetWindow(form.Handle, 4) != owner) Environment.Exit(3);
-                if (scenario == "owner-duplicate") Add("STATIC", 240, 120, Popup | 0x00C00000, 0, owner);
+                if (GetWindow(form.Handle, 4) != owner || IsWindowVisible(owner) != visible) Environment.Exit(3);
+                if (scenario.EndsWith("-duplicate")) Add("STATIC", 240, 120, Popup | 0x00C00000, 0, owner);
             };
             return;
         }

@@ -45,6 +45,10 @@ Plan: [PLAN-026](/docs/plans/026_background-windows.md).
 
 **2026-12-31 [verification]** The synthetic case timed out with the old worker. With the change the Windows tests completed a direct walkthrough including a dialog, rejected duplicate forms and visible, nonzero-width and nested owners, and passed the ordinary batch handoff. One batch run stopped at a process image query with Win32 error 5 and passed on retry. The cause remains unknown. A separate eight-step batch walkthrough into a synthetic app with an invisible 0×0 owner completed OCR selection and a modal round trip. No foreground changes or desktop switches occurred in 540 samples during that walkthrough. Other machines remain unverified.
 
+**2027-01-01 [fix]** The previous test expected a timeout for a visible 0×0 owner. A window can carry the visible flag while occupying no space. Check the owner's full rectangle independently of that flag. The captured form still has to be visible and captioned. Keep the same process, desktop, ownership, dialog and ambiguity checks.
+
+**2027-01-01 [verification]** All nine focused Windows tests passed with OCR enabled. Both visibility variants completed the dialog walkthrough and rejected duplicate forms and owners with nonzero width. A separate synthetic batch rehearsal opened a movable MDI child, repositioned it, selected text by OCR and verified details in a dialog. The observer saw no foreground changes or desktop switches in 1,728 samples during the rehearsal. Package build, doctor and TypeScript 7 passed. Other applications remain unverified.
+
 ## Scope history
 
 <!-- tri:scope-history -->

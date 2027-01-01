@@ -121,18 +121,19 @@ static class Window
 #endif
         var roots = new List<IntPtr>();
         var dialogs = new List<IntPtr>();
-        var hiddenOwners = new HashSet<IntPtr>();
+        var zeroSizeOwners = new HashSet<IntPtr>();
         if (!EnumDesktopWindows(Desktop.Handle, delegate(IntPtr h, IntPtr unused) {
             int process;
             if (GetWindowThreadProcessId(h, out process) == 0 || process != pid) return true;
-            // Some desktop frameworks give the main form an invisible, zero-size top-level owner.
-            if (!IsWindowVisible(h))
+            // An empty owner can have the visible flag. Check both outer dimensions independently.
+            WindowRect rect;
+            if (GetWindow(h, Owner) == IntPtr.Zero && GetWindowRect(h, out rect) &&
+                rect.left == rect.right && rect.top == rect.bottom)
             {
-                WindowRect rect;
-                if (GetWindow(h, Owner) == IntPtr.Zero && GetWindowRect(h, out rect) &&
-                    rect.left == rect.right && rect.top == rect.bottom) hiddenOwners.Add(h);
+                zeroSizeOwners.Add(h);
                 return true;
             }
+            if (!IsWindowVisible(h)) return true;
             Rectangle client;
             if (GetClientRect(h, out client) && client.Width > 0 && client.Height > 0)
             {
@@ -145,7 +146,7 @@ static class Window
         for (int i = dialogs.Count - 1; i >= 0; i--)
         {
             var form = dialogs[i];
-            if (!hiddenOwners.Contains(GetWindow(form, Owner)) ||
+            if (!zeroSizeOwners.Contains(GetWindow(form, Owner)) ||
                 (GetWindowLong(form, Style) & CaptionStyle) != CaptionStyle || ClassName(form) == "#32770") continue;
             roots.Add(form);
             dialogs.RemoveAt(i);
