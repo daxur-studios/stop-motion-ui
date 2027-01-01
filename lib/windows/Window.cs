@@ -224,9 +224,24 @@ static partial class Window
             return true;
         }, IntPtr.Zero);
         object menu = null;
-        using (var frame = new Bitmap(size.Width + size.Width%2, size.Height + size.Height%2))
+        // Capture only the app and its verified popup, never the desktop behind them.
+        var image = area;
+        if (popup != IntPtr.Zero)
         {
-            Paint(frame, main, Point.Empty);
+            ActiveMenu(current);
+            var bounds = Bounds(popup);
+            image = Rectangle.Union(area, bounds);
+            if (bounds.Width <= 0 || bounds.Height <= 0 || image.Width <= 0 || image.Height <= 0 ||
+                image.Width > 4096 || image.Height > 4096)
+                throw new Exception("Application and menu exceed the 4096 pixel capture limit.");
+        }
+        var origin = area.Location - (Size)image.Location;
+        var capture = new { left = origin.X, top = origin.Y, width = image.Width, height = image.Height };
+        using (var frame = new Bitmap(image.Width + image.Width%2, image.Height + image.Height%2))
+        {
+            if (image != area)
+                using (var g = Graphics.FromImage(frame)) g.Clear(Color.FromArgb(24, 36, 52));
+            Paint(frame, main, origin);
 #if OCR
             Ocr.Region = new Rectangle(Point.Empty, size);
 #endif
@@ -234,17 +249,17 @@ static partial class Window
             {
                 var dialog = Bounds(current);
                 if (!area.Contains(dialog)) throw new Exception("Dialog extends outside captured client.");
-                var offset = dialog.Location - (Size)area.Location;
+                var offset = dialog.Location - (Size)image.Location;
                 Paint(frame, current, offset);
 #if OCR
                 Ocr.Region = new Rectangle(offset, dialog.Size);
 #endif
             }
-            if (popup != IntPtr.Zero) menu = PaintMenu(frame, current, area);
+            if (popup != IntPtr.Zero) menu = PaintMenu(frame, current, area, image);
             frame.Save("frame.png", ImageFormat.Png);
         }
         Desktop.Check();
-        return new { pid, menu, width = size.Width, height = size.Height, dialog = current != main,
+        return new { pid, menu, capture, width = size.Width, height = size.Height, dialog = current != main,
             title = Caption(current), controls, window = current.ToInt64() };
     }
 

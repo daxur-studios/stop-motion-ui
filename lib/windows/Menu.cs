@@ -64,18 +64,22 @@ static partial class Window
         return items;
     }
 
-    static object PaintMenu(Bitmap frame, IntPtr current, Rectangle area)
+    static object PaintMenu(Bitmap frame, IntPtr current, Rectangle area, Rectangle image)
     {
         var handle = ActiveMenu(current);
-        var rect = Bounds(popup);
-        if (!area.Contains(rect)) throw new Exception("Menu extends outside captured client.");
+        var measured = Bounds(popup);
+        var rect = measured;
+        if (!image.Contains(rect)) throw new Exception("Menu moved during capture.");
         rect.Offset(-area.X, -area.Y);
         var items = Items(handle, area);
         if (items.Count == 0 || items.Exists(item => !rect.Contains(item.x, item.y)))
             throw new Exception("Menu item outside the popup.");
-        Paint(frame, popup, rect.Location);
+        var location = measured.Location - (Size)image.Location;
+        Paint(frame, popup, location);
+        if (Bounds(popup) != measured)
+            throw new Exception("Menu moved during capture.");
 #if OCR
-        Ocr.Region = rect;
+        Ocr.Region = new Rectangle(location, rect.Size);
 #endif
         return new { x = rect.X, y = rect.Y, width = rect.Width, height = rect.Height, items };
     }

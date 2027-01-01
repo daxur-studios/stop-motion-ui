@@ -122,7 +122,9 @@ export interface WindowsWord {
 export interface WindowsFrame {
   /** With ocr enabled, words in the active client, measured from the main client origin. */
   words?: readonly WindowsWord[];
-  /** PNG of the client, padded on the right/bottom to even dimensions. */
+  /** PNG includes any overflowing native menu, padded right/bottom to even dimensions. */
+  capture: { left: number; top: number; width: number; height: number };
+  /** Add capture.left/top to client points to locate them in this PNG. */
   png: Buffer;
   width: number;
   height: number;

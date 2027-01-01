@@ -91,7 +91,8 @@ test('a batch hands off only to one expected new application on the private desk
       /timed out/);
     if (ocr) await capture('example', launch, example.run, { ocr });
     await writeFile(file, launch + '\r\n');
-    await checkDeniedChild(t, recipeDir);
+    await checkDeniedChild(t, recipeDir, 'OpenProcess');
+    await checkDeniedChild(t, recipeDir, 'QueryFullProcessImageName');
     for (const pid of pids) {
       for (let i = 0; i < 50; i++) {
         try { process.kill(pid, 0); } catch { break; }
@@ -101,7 +102,7 @@ test('a batch hands off only to one expected new application on the private desk
     }
   });
 
-async function checkDeniedChild(t, recipeDir) {
+async function checkDeniedChild(t, recipeDir, api) {
   // Simulate a denied child handle in a disposable worker without changing process permissions.
   const scratch = fileURLToPath(new URL('../ignore/', import.meta.url));
   await mkdir(scratch, { recursive: true });
@@ -111,18 +112,22 @@ async function checkDeniedChild(t, recipeDir) {
   await cp(new URL('../lib/windows', import.meta.url), path.join(dirCopy, 'windows'), { recursive: true });
   const source = path.join(dirCopy, 'windows/Batch.cs');
   const original = await readFile(source, 'utf8');
-  const signature = 'static extern IntPtr OpenProcess(int access, bool inherit, int pid);';
-  assert.ok(original.includes(signature));
-  await writeFile(source, original.replace(signature, [
+  const open = api === 'OpenProcess';
+  const signature = open ? 'IntPtr OpenProcess(int access, bool inherit, int pid)'
+    : 'bool QueryFullProcessImageName(IntPtr process, int flags, StringBuilder path, ref int length)';
+  const declaration = 'static extern ' + signature + ';';
+  assert.ok(original.includes(declaration));
+  await writeFile(source, original.replace('CharSet = CharSet.Unicode, ', '').replace(declaration, [
     'static extern void SetLastError(int error);',
-    'static IntPtr OpenProcess(int access, bool inherit, int pid) { SetLastError(5); return IntPtr.Zero; }',
+    'static ' + signature + ' { SetLastError(5); return ' + (open ? 'IntPtr.Zero' : 'false') + '; }',
   ].join('\n')));
   const { openWindows } = await import(pathToFileURL(path.join(dirCopy, 'windows/driver.mjs')));
   const driver = await openWindows({ ...example, ocr: false }, recipeDir, new AbortController().signal);
   try {
     await driver.act('Dispatch');
     await assert.rejects(driver.act('Start parcel.bat', () => true), error => {
-      assert.match(error.message, /batch child PID \d+.*OpenProcess.*Win32 5\b/);
+      assert.match(error.message, /batch child PID \d+.*Win32 5\b/);
+      assert.ok(error.message.includes(api));
       assert.doesNotMatch(error.message, /parcel|batch demo|dispatch/i);
       return true;
     });

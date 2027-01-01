@@ -75,7 +75,13 @@ static partial class Desktop
                 var path = new StringBuilder(32768);
                 int length = path.Capacity;
                 if (!QueryFullProcessImageName(handle, 0, path, ref length))
-                    throw Failure("batch child", "QueryFullProcessImageName", id);
+                {
+                    // A short-lived helper can exit between the liveness check and the
+                    // image query. Only skip a confirmed exit on this same process handle.
+                    var error = Failure("batch child", "QueryFullProcessImageName", id);
+                    if (error.NativeErrorCode == 5 && Exited(handle, "batch child", id, 50)) continue;
+                    throw error;
+                }
                 if (!expected.Equals(path.ToString(), StringComparison.OrdinalIgnoreCase)) continue;
                 if (app.process != IntPtr.Zero) throw new Exception("Multiple matching batch applications.");
                 app = new ProcessInfo { process = handle, processId = id };

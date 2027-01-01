@@ -7,20 +7,25 @@ import { fileURLToPath } from 'node:url';
 import sharp from 'sharp';
 import { captureDemo } from '../lib/capture.mjs';
 import { command } from '../lib/system.mjs';
-import { placement } from '../lib/windows/batch.mjs';
+import { placement, saveWindowsFrames } from '../lib/windows/batch.mjs';
 
-async function fixture(t) {
+async function fixture(t, extra = '') {
   const dir = await mkdtemp(path.join(tmpdir(), 'menu rehearsal '));
   t.after(() => rm(dir, { recursive: true, force: true, maxRetries: 5 }));
   await command(path.join(process.env.SystemRoot, 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'),
     ['/nologo', '/target:winexe', '/out:' + path.join(dir, 'Parcel.exe'),
       fileURLToPath(new URL('../examples/Parcel.cs', import.meta.url))]);
-  await writeFile(path.join(dir, 'Start parcel.bat'), '@echo off\r\nstart "" ".\\Parcel.exe" Dispatch --legacy-dpi\r\n');
+  await writeFile(path.join(dir, 'Start parcel.bat'), '@echo off\r\nstart "" ".\\Parcel.exe" Dispatch --legacy-dpi' + extra + '\r\n');
   return async (options, run) => {
     const scenario = path.join(dir, 'scenario');
     await captureDemo({ mode: 'windows', executable: 'Parcel.exe', ...options, run }, scenario,
       { recipeDir: dir, signal: new AbortController().signal, narration: 'off' });
-    return JSON.parse(await readFile(path.join(scenario, 'manifest.json')));
+    const manifest = JSON.parse(await readFile(path.join(scenario, 'manifest.json')));
+    for (const event of manifest.events) {
+      const { width, height } = await sharp(path.join(scenario, event.screenshotRef)).metadata();
+      assert.deepEqual({ width, height }, manifest.viewport);
+    }
+    return manifest;
   };
 }
 
@@ -71,4 +76,64 @@ test('a legacy app paints the entire client after a batch launch and anchors a n
   });
   const { cursor } = manifest.events.at(-1);
   assert.deepEqual({ x: cursor.x, y: cursor.y }, expected);
+});
+
+for (const batch of [false, true]) {
+  test('a tall menu extends the ' + (batch ? 'batch replay' : 'direct recording') + ' without moving the client', windows, async t => {
+    const record = await fixture(t, ' --large-menu');
+    const ocr = process.env.TEST_WINDOWS_OCR === '1';
+    const viewport = { width: 864, height: 720 };
+    const launch = batch ? { batch: { root: '.', file: 'Start parcel.bat', viewport } }
+      : { args: ['Dispatch', '--legacy-dpi', '--large-menu'] };
+    let menu, capture, item;
+    const manifest = await record({ ...launch, ocr }, async ({ demo }) => {
+      await demo.capture({ id: 'start' });
+      if (batch) await demo.click('Start parcel.bat', { id: 'open', ready: f => f.title === 'Dispatch' });
+      const frame = await demo.rightClick({ x: 105, y: 240 }, { id: 'menu', ready: f => !!f.menu });
+      ({ menu, capture } = frame);
+      assert.equal(menu.items.length, 18);
+      assert.ok(menu.y < 0 || menu.y + menu.height > frame.height);
+      assert.ok(menu.y + capture.top >= 0 && menu.y + capture.top + menu.height <= capture.height);
+      assert.ok(menu.x + capture.left >= 0 && menu.x + capture.left + menu.width <= capture.width);
+      item = menu.items.at(-1);
+      if (ocr) assert.ok(frame.words.some(w => w.y >= menu.y && w.y < menu.y + menu.height));
+      await demo.chooseMenu(item.text, { id: 'check', ready: f => f.controls.some(c => c.text === 'Status verified') });
+    });
+    const top = capture.top;
+    const area = { width: capture.width, height: capture.height + (menu.y + menu.height > 321 ? 24 : 0) };
+    const box = batch ? placement(area, viewport) : { left: 0, top: 0, ...area };
+    if (batch) assert.deepEqual(manifest.viewport, viewport);
+    else assert.equal(manifest.viewport.height, area.height + area.height % 2);
+    for (const [event, target] of [[manifest.events.at(-2), { x: 105, y: 240 }], [manifest.events.at(-1), item]]) {
+      assert.equal(event.cursor.x, box.left + target.x * box.width / area.width);
+      assert.equal(event.cursor.y, box.top + (top + target.y) * box.height / area.height);
+    }
+  });
+}
+
+test('menus above, left and below the client keep one origin for every frame and click', async t => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'menu replay '));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const shots = [];
+  const client = { width: 100, height: 80, left: 0, top: 0 };
+  for (const capture of [client, { width: 130, height: 100, left: 30, top: 20 },
+    client, { ...client, width: 141, height: 121 }]) {
+    const file = path.join(dir, shots.length + '.png');
+    const { width, height, left, top } = capture;
+    await sharp({ create: { width, height, channels: 3, background: 'black' } })
+      .composite([{ input: { create: { width: 100, height: 80, channels: 3, background: 'red' } }, left, top }])
+      .png().toFile(file);
+    shots.push({ ...client, pid: 1, file, capture, event: { cursor: { x: 10, y: 15 } } });
+  }
+  shots[1].point = { x: 0, y: 0 };
+  shots[2].point = { x: -12, y: -5 };
+  shots[3].point = { x: 99, y: 79 };
+  const viewport = {};
+  await saveWindowsFrames(shots, { async saveScreenshot(png) {
+    const { data, info } = await sharp(png).removeAlpha().raw().toBuffer({ resolveWithObject: true });
+    assert.equal(info.width, 196);
+    assert.equal(info.height, 166);
+    assert.equal(data.indexOf(255), (20 * info.width + 30) * 3);
+  } }, viewport, false);
+  assert.deepEqual(shots.slice(1).map(s => s.event.cursor), [{ x: 30, y: 20 }, { x: 18, y: 15 }, { x: 129, y: 99 }]);
 });

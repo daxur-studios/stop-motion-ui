@@ -478,7 +478,11 @@ await demo.chooseMenu('Slot details', {
 
 Both actions require synchronous readiness checks. The worker composites the real popup at its measured position. While open, `frame.menu` contains its main-client rectangle and items with exact `text`, `enabled` and center `x` and `y`. OCR covers only the menu. The simulated arrow points to the command. The worker sends Down directly to the menu and verifies the highlighted item before sending Enter. A command can change real data.
 
-Only one standard native popup (class `#32768`) on the active form's thread, inside the captured client and beside the click, is supported. Stop for nested, custom, clipped or misplaced popups. Use exact captions including any accelerator markers. Do not reposition a screenshot or send physical input to compensate.
+The popup can extend past any edge of the main client. The recorder captures only the app and its own popup, filling the space around them with a solid background. The replay reserves space for the largest overhang on each side throughout the app sequence. Direct recordings grow to fit. A batch walkthrough fits that complete view into its configured viewport. The folder view keeps its original framing.
+
+`frame.width` and `frame.height` still describe the main client. Menu and OCR coordinates are relative to its top left and can be negative. Add `frame.capture.left` and `frame.capture.top` to locate a point in the raw PNG. The unpadded PNG size is `frame.capture.width` by `frame.capture.height`. Continue using `chooseMenu` for menu items, even outside the client.
+
+Only one standard native popup (class `#32768`) on the active form's thread beside the click is supported. Stop for nested, custom, clipped or misplaced popups, or a combined capture over 4096 pixels on either axis. Use exact captions including any accelerator markers. Do not reposition a screenshot or send physical input to compensate.
 
 ### Target painted words
 

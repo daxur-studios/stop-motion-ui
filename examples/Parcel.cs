@@ -36,6 +36,19 @@ static class Parcel
             new MenuItem("Slot details", delegate { status.Text = "Morning details"; }),
             new MenuItem("Cancel selection", delegate { status.Text = "Cancelled"; })
         });
+        if (Array.IndexOf(args, "--large-menu") >= 0)
+        {
+            form.StartPosition = FormStartPosition.Manual;
+            form.Location = new Point(40, 40);
+            slot.Top = 184;
+            confirm.Top = 100;
+            foreach (string label in new[] { "Service level", "Delivery notes", "Address", "Driver",
+                "Route", "Tracking history", "Package size", "Weight", "Reference number", "Insurance",
+                "Handling instructions", "Special requests", "Notifications", "Proof of delivery" })
+                slot.ContextMenu.MenuItems.Add(new MenuItem(label) { Enabled = false });
+            slot.ContextMenu.MenuItems.Add(new MenuItem("Check delivery status",
+                delegate { status.Text = "Status verified"; }));
+        }
         slot.MouseDown += delegate(object sender, MouseEventArgs e) {
             if (e.Button != MouseButtons.Left) return;
             status.Text = "Morning selected";

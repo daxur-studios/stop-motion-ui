@@ -34,6 +34,14 @@ Plan: [PLAN-030](/docs/plans/030_windows-menus.md).
 - **[verification]** Windows batch and packaged examples passed. Corrected the test launcher title and reran both menu tests with OCR enabled. Verified the final command, read-only result and fitted cursor. A 33-second comparison replay showed the menu offset by three pixels from the target. The foreground observer recorded no desktop switches or focus changes during capture.
 - **[limits]** Custom menus, nested menus and arbitrary third-party apps remain unverified.
 
+## 2027-01-01 — Menus crossing the client boundary
+
+- **[finding]** The original containment guard rejected a 405-pixel popup on a 310-pixel synthetic client. The guard ran after menu discovery.
+- **[decision]** Expand the bitmap to include the verified native popup. Keep input and OCR in main-client units. Reuse the maximum extents per process for all its replay frames and transform each click against its preceding frame. Limit combined dimensions to 4096. Nested and custom menus remain unsupported.
+- **[verification]** The 17-second narrated batch replay selected command 18 on a 321-pixel client at y=637. Inspected the exported arrow, full menu and resulting status. No flicker detected across 408 frames. The observer saw no test foreground events or desktop switches.
+- **[finding]** One separate batch launch failed with Win32 error 5 during a child image query. The cause was not established. Recheck for a terminated child on that same handle before reporting an error. Live process denials still fail closed.
+- **[verification]** All 14 Windows tests passed with OCR enabled, including direct and batch overflow, synthetic offsets on opposing sides, denied handle and denied image queries. The package build, packaged documentation test and TypeScript check passed. External app behavior remains unverified.
+
 ## Scope history
 
 <!-- tri:scope-history -->
