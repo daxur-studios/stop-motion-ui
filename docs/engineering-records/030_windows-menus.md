@@ -42,6 +42,12 @@ Plan: [PLAN-030](/docs/plans/030_windows-menus.md).
 - **[finding]** One separate batch launch failed with Win32 error 5 during a child image query. The cause was not established. Recheck for a terminated child on that same handle before reporting an error. Live process denials still fail closed.
 - **[verification]** All 14 Windows tests passed with OCR enabled, including direct and batch overflow, synthetic offsets on opposing sides, denied handle and denied image queries. The package build, packaged documentation test and TypeScript check passed. External app behavior remains unverified.
 
+## 2027-01-01 — Application-positioned menus
+
+- **[finding]** The previous recorder rejected a valid native popup when its corner was more than 16 pixels from the right-click. Reproduced this on the private desktop with the parcel fixture in offset mode.
+- **[decision]** Accept the measured location independent of click distance. Keep the app and thread checks, stable pixels, menu readiness, exact enabled command and highlighted-item checks. Verify the selected record in the recipe.
+- **[verification]** With the same fixture the recorder opened menus on opposite sides of the click, selected both commands and verified both resulting status messages. The replay cursor matched the original click and measured command centers. Six menu tests with OCR enabled where applicable, the package documentation check and the TypeScript check passed.
+
 ## Scope history
 
 <!-- tri:scope-history -->

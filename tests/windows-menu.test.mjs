@@ -43,6 +43,29 @@ test('native menu follows a right-click and selects the last command', windows, 
   });
 });
 
+test('the app can open a native menu far from the click on either side', windows, async t => {
+  const record = await fixture(t);
+  const steps = [
+    { x: 120, caption: 'Slot details', status: 'Morning details' },
+    { x: 490, caption: 'Cancel selection', status: 'Cancelled' },
+  ];
+  const manifest = await record({ args: ['Dispatch', '--legacy-dpi', '--offset-menu'] }, async ({ demo }) => {
+    await demo.capture({ id: 'start' });
+    for (const step of steps) {
+      const click = { x: step.x, y: 140 };
+      const { menu } = await demo.rightClick(click, { id: 'open' + step.x, ready: f => !!f.menu });
+      assert.ok(step.x === 120 ? menu.x > click.x + 100 : menu.x + menu.width < click.x - 100);
+      const item = menu.items.find(i => i.text === step.caption);
+      await demo.chooseMenu(step.caption, {
+        id: 'choose' + step.x, ready: f => !f.menu && f.controls.some(c => c.text === step.status),
+      });
+      step.expected = [click, { x: item.x, y: item.y }];
+    }
+  });
+  assert.deepEqual(manifest.events.slice(1).map(({ cursor: { x, y } }) => ({ x, y })),
+    steps.flatMap(step => step.expected));
+});
+
 test('a legacy app paints the entire client after a batch launch and anchors a native menu', windows, async t => {
   const record = await fixture(t);
   const ocr = process.env.TEST_WINDOWS_OCR === '1';

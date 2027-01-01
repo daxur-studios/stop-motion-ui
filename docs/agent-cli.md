@@ -482,7 +482,7 @@ The popup can extend past any edge of the main client. The recorder captures onl
 
 `frame.width` and `frame.height` still describe the main client. Menu and OCR coordinates are relative to its top left and can be negative. Add `frame.capture.left` and `frame.capture.top` to locate a point in the raw PNG. The unpadded PNG size is `frame.capture.width` by `frame.capture.height`. Continue using `chooseMenu` for menu items, even outside the client.
 
-Only one standard native popup (class `#32768`) on the active form's thread beside the click is supported. Stop for nested, custom, clipped or misplaced popups, or a combined capture over 4096 pixels on either axis. Use exact captions including any accelerator markers. Do not reposition a screenshot or send physical input to compensate.
+Only one standard native popup (class `#32768`) on the active form's thread is supported. The app can open it away from the pointer. Verify the selected record and expected commands before choosing one. Stop for nested, custom, clipped or ambiguous popups, or a combined capture over 4096 pixels on either axis. Use exact captions including any accelerator markers. Do not reposition a screenshot or send physical input to compensate.
 
 ### Target painted words
 

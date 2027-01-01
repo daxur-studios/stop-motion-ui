@@ -49,6 +49,17 @@ static class Parcel
             slot.ContextMenu.MenuItems.Add(new MenuItem("Check delivery status",
                 delegate { status.Text = "Status verified"; }));
         }
+        if (Array.IndexOf(args, "--offset-menu") >= 0)
+        {
+            // Some controls open their menu at a fixed point instead of the cursor.
+            var menu = slot.ContextMenu;
+            slot.ContextMenu = null;
+            slot.MouseUp += delegate(object sender, MouseEventArgs e) {
+                if (e.Button == MouseButtons.Right)
+                    menu.Show(form, e.X < slot.Width / 2 ? new Point(360, 200) : new Point(32, 16));
+            };
+            slot.Disposed += delegate { menu.Dispose(); };
+        }
         slot.MouseDown += delegate(object sender, MouseEventArgs e) {
             if (e.Button != MouseButtons.Left) return;
             status.Text = "Morning selected";
